@@ -1,0 +1,154 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { Field, Notice } from '@/components/Field';
+import { Header, Screen, Section } from '@/components/Screen';
+import { T } from '@/components/Text';
+import { myBlocks, unblock, updateMe } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { errorText } from '@/lib/format';
+import { compressAndUpload, pickPhoto } from '@/lib/media';
+import type { BlockedUser } from '@shared/api';
+import { space, useTheme } from '@/theme';
+
+const GUIDELINES = [
+  'Post real proof from today. No stock photos.',
+  'Meet only in public places. Never share a home address.',
+  'Respect beginners. Everyone starts somewhere.',
+  'No harassment, hate or unwanted contact. One report is enough for us to review.',
+  'Women-only meetups are for women. Hosts can remove anyone who ignores this.',
+];
+
+export default function Settings() {
+  const { me: profile, setMe, signOut } = useAuth();
+  const { c } = useTheme();
+  const [name, setName] = useState(profile?.name ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [blocks, setBlocks] = useState<BlockedUser[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; danger?: boolean } | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      myBlocks()
+        .then(setBlocks)
+        .catch(() => {});
+    }, []),
+  );
+
+  const save = async () => {
+    if (name.trim().length < 2) return setMsg({ text: 'Add your name.', danger: true });
+    setBusy(true);
+    try {
+      setMe(await updateMe({ name: name.trim(), bio: bio.trim() || null }));
+      setMsg({ text: 'Saved.' });
+    } catch (e) {
+      setMsg({ text: errorText(e), danger: true });
+    }
+    setBusy(false);
+  };
+
+  const changePhoto = async () => {
+    if (!profile) return;
+    try {
+      const uri = await pickPhoto('library');
+      if (!uri) return;
+      setMe(await updateMe({ avatarMediaId: await compressAndUpload(uri) }));
+    } catch (e) {
+      setMsg({ text: errorText(e), danger: true });
+    }
+  };
+
+  const doUnblock = async (id: string) => {
+    try {
+      await unblock(id);
+      setBlocks(blocks.filter((b) => b.id !== id));
+    } catch (e) {
+      setMsg({ text: errorText(e), danger: true });
+    }
+  };
+
+  return (
+    <Screen edges={['top', 'bottom']}>
+      <Header title="Settings" back />
+
+      <Section title="Profile">
+        <View style={styles.row}>
+          <Avatar name={profile?.name ?? ''} uri={profile?.avatarUrl} size={64} />
+          <Button variant="outline" size="sm" icon="camera" onPress={changePhoto}>
+            Change photo
+          </Button>
+        </View>
+        <Field label="Name" value={name} onChangeText={setName} maxLength={40} />
+        <Field
+          label="About you"
+          placeholder="Morning swimmer, learning badminton."
+          value={bio}
+          onChangeText={setBio}
+          maxLength={160}
+          multiline
+        />
+        {msg ? <Notice tone={msg.danger ? 'danger' : 'info'}>{msg.text}</Notice> : null}
+        <Button onPress={save} loading={busy}>
+          Save
+        </Button>
+      </Section>
+
+      <Section title="Blocked people">
+        {blocks.length === 0 ? (
+          <T v="body-sm" color="inkMuted">
+            You have not blocked anyone.
+          </T>
+        ) : null}
+        {blocks.map((b) => (
+          <View key={b.id} style={[styles.blockRow, { borderBottomColor: c.line }]}>
+            <T v="body" style={styles.flex}>
+              {b.name || 'Blocked person'}
+            </T>
+            <Button size="sm" variant="outline" onPress={() => doUnblock(b.id)}>
+              Unblock
+            </Button>
+          </View>
+        ))}
+      </Section>
+
+      <Section title="Community guidelines">
+        {GUIDELINES.map((g) => (
+          <T key={g} v="body-sm">{`· ${g}`}</T>
+        ))}
+      </Section>
+
+      <Section title="Account">
+        <T v="body-sm" color="inkMuted">
+          {profile?.phone ? `Signed in as +${profile.phone.replace(/^\+/, '')}` : 'Signed in'}
+        </T>
+        <Button
+          variant="outline"
+          icon="log-out"
+          onPress={() =>
+            Alert.alert('Sign out?', undefined, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Sign out', onPress: signOut },
+            ])
+          }
+        >
+          Sign out
+        </Button>
+      </Section>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  blockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingVertical: space[2],
+    borderBottomWidth: 1,
+  },
+  flex: { flex: 1 },
+});

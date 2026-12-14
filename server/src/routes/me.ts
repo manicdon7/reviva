@@ -1,0 +1,94 @@
+import { ObjectId } from 'mongodb';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Me } from '../../../shared/api.js';
+import type { Deps } from '../deps.js';
+import { badRequest, notFound } from '../lib/errors.js';
+import { toPoint } from '../lib/geo.js';
+import { toMe } from '../lib/mappers.js';
+import { activity, coords, objectIdString, parse, trimmed } from '../lib/validate.js';
+import { assignWeek } from '../services/quests.js';
+
+const interest = z.object({ activity, skillLevel: z.enum(['beginner', 'intermediate', 'advanced']) });
+
+const onboardingBody = z.object({
+  name: trimmed(2, 40),
+  interests: z.array(interest).min(1).max(6),
+  goal: z.object({ title: trimmed(3, 120), category: activity }),
+  neverTried: trimmed(0, 120).nullable(),
+});
+
+const updateBody = z
+  .object({
+    name: trimmed(2, 40).optional(),
+    bio: trimmed(0, 160).nullable().optional(),
+    avatarMediaId: objectIdString.optional(),
+  })
+  .strict();
+
+export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
+  async function loadMe(userId: ObjectId): Promise<Me> {
+    const [user, goal] = await Promise.all([
+      db.users.findOne({ _id: userId }),
+      db.goals.findOne({ userId, status: 'active' }),
+    ]);
+    if (!user) throw notFound('Your account');
+    return toMe(user, goal);
+  }
+
+  app.get('/me', async (req) => loadMe(req.userId));
+
+  app.patch('/me', async (req) => {
+    const body = parse(updateBody, req.body);
+    const set: Record<string, unknown> = {};
+    if (body.name !== undefined) set.name = body.name;
+    if (body.bio !== undefined) set.bio = body.bio || null;
+    if (body.avatarMediaId) {
+      const mediaId = new ObjectId(body.avatarMediaId);
+      const file = await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next();
+      if (!file) throw badRequest('Upload the photo first.');
+      set.avatarMediaId = mediaId;
+    }
+    if (Object.keys(set).length) await db.users.updateOne({ _id: req.userId }, { $set: set });
+    return loadMe(req.userId);
+  });
+
+  app.post('/me/onboarding', async (req) => {
+    const body = parse(onboardingBody, req.body);
+    const activities = body.interests.map((i) => i.activity);
+    if (new Set(activities).size !== activities.length) throw badRequest('Pick each activity once.');
+
+    await db.users.updateOne(
+      { _id: req.userId },
+      { $set: { name: body.name, interests: body.interests, neverTried: body.neverTried || null, onboarded: true } },
+    );
+    // One main goal: retire the old one before adding the new one (a unique index enforces this).
+    await db.goals.updateMany({ userId: req.userId, status: 'active' }, { $set: { status: 'dropped' } });
+    await db.goals.insertOne({
+      _id: new ObjectId(),
+      userId: req.userId,
+      title: body.goal.title,
+      category: body.goal.category,
+      status: 'active',
+      createdAt: clock(),
+    });
+    await assignWeek(db, req.userId, clock());
+    return loadMe(req.userId);
+  });
+
+  app.put('/me/location', async (req, reply) => {
+    const c = parse(coords, req.body);
+    await db.users.updateOne({ _id: req.userId }, { $set: { location: toPoint(c) } });
+    return reply.status(204).send();
+  });
+
+  app.post('/me/push-tokens', async (req, reply) => {
+    const { token } = parse(z.object({ token: z.string().regex(/^Expo(nent)?PushToken\[.+\]$/) }), req.body);
+    await db.pushTokens.updateOne(
+      { token },
+      { $set: { userId: req.userId, updatedAt: clock() }, $setOnInsert: { _id: new ObjectId() } },
+      { upsert: true },
+    );
+    return reply.status(204).send();
+  });
+}

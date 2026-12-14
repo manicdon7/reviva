@@ -1,0 +1,45 @@
+import type { FastifyInstance } from 'fastify';
+import type { PublicProfile } from '../../../shared/api.js';
+import type { QuestDoc, UserQuestDoc } from '../db.js';
+import type { Deps } from '../deps.js';
+import { notFound } from '../lib/errors.js';
+import { avatarUrl, toGoal, toUserQuest } from '../lib/mappers.js';
+import { oid } from '../lib/validate.js';
+import { isBlocked } from '../services/safety.js';
+import { queryFeed } from './posts.js';
+
+export async function userRoutes(app: FastifyInstance, { db }: Deps) {
+  app.get<{ Params: { id: string } }>('/users/:id', async (req): Promise<PublicProfile> => {
+    const id = oid(req.params.id, 'This profile');
+    const user = await db.users.findOne({ _id: id, onboarded: true });
+    if (!user || (!id.equals(req.userId) && (await isBlocked(db, req.userId, id)))) throw notFound('This profile');
+
+    const [goal, done, posts] = await Promise.all([
+      db.goals.findOne({ userId: id, status: 'active' }),
+      db.userQuests
+        .aggregate<UserQuestDoc & { quest: QuestDoc }>([
+          { $match: { userId: id, status: 'completed' } },
+          { $sort: { completedAt: -1 } },
+          { $limit: 50 },
+          { $lookup: { from: 'quests', localField: 'questId', foreignField: '_id', as: 'quest' } },
+          { $unwind: '$quest' },
+        ])
+        .toArray(),
+      queryFeed(db, req.userId, { authorId: id, limit: 30 }),
+    ]);
+
+    return {
+      id: user._id.toHexString(),
+      name: user.name,
+      avatarUrl: avatarUrl(user),
+      bio: user.bio,
+      city: user.city,
+      verified: user.verified,
+      interests: user.interests,
+      goal: toGoal(goal),
+      streak: user.streak,
+      completedQuests: done.map((uq) => toUserQuest(uq, uq.quest)),
+      posts: posts.map((p) => ({ id: p.id, mediaUrl: p.mediaUrl, activity: p.activity, createdAt: p.createdAt })),
+    };
+  });
+}

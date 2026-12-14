@@ -1,0 +1,8 @@
+node_modules
+server/node_modules
+server/dist
+android
+ios
+.expo
+dist
+package-lock.json

@@ -1,0 +1,8 @@
+**/node_modules
+**/.env
+server/dist
+android
+ios
+.expo
+assets
+src

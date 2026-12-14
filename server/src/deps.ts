@@ -1,0 +1,18 @@
+import type { Config } from './config.js';
+import type { Database } from './db.js';
+import type { Clock } from './lib/time.js';
+import type { OtpService } from './services/otp.js';
+import type { PushService } from './services/push.js';
+import type { RealtimeHub } from './services/realtime.js';
+import type { TokenService } from './services/tokens.js';
+
+/** Everything a route needs, passed in explicitly so tests can swap any piece. */
+export type Deps = {
+  config: Config;
+  db: Database;
+  otp: OtpService;
+  tokens: TokenService;
+  hub: RealtimeHub;
+  push: PushService;
+  clock: Clock;
+};

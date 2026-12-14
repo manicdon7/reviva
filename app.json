@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Reviva",
+    "slug": "reviva",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "app.reviva.mobile",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Reviva uses your location to show posts and meetups near you.",
+        "NSCameraUsageDescription": "Reviva uses the camera so you can post proof of a finished quest.",
+        "NSPhotoLibraryUsageDescription": "Reviva uses your photos so you can post proof of a finished quest."
+      },
+      "buildNumber": "1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0E1B3D",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.reviva.mobile",
+      "versionCode": 1
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-image",
+      "expo-splash-screen",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Reviva uses your location to show posts and meetups near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Reviva uses your photos so you can post proof of a finished quest.",
+          "cameraPermission": "Reviva uses the camera so you can post proof of a finished quest."
+        }
+      ],
+      "expo-notifications",
+      "expo-secure-store"
+    ],
+    "scheme": "reviva",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

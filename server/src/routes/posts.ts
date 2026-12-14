@@ -1,0 +1,249 @@
+import { ObjectId, type Document, MongoServerError } from 'mongodb';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Activity, Comment, CreatePostResponse, FeedPost, ReactionType } from '../../../shared/api.js';
+import type { Collections, PostDoc } from '../db.js';
+import type { Deps } from '../deps.js';
+import { badRequest, notFound } from '../lib/errors.js';
+import { metresToKm, toPoint } from '../lib/geo.js';
+import { avatarUrl, mediaUrl } from '../lib/mappers.js';
+import { activity, coords, objectIdString, oid, parse, trimmed } from '../lib/validate.js';
+import { logProgress } from '../services/quests.js';
+import { blockedIds } from '../services/safety.js';
+
+const NEARBY_METRES = 15_000;
+const REACTIONS = ['respect', 'inspired', 'count_me_in'] as const;
+
+const createBody = z.object({
+  userQuestId: objectIdString,
+  mediaId: objectIdString,
+  caption: trimmed(0, 500).nullable(),
+  feelingTag: trimmed(1, 30).nullable(),
+  visibility: z.enum(['public', 'private']),
+  location: coords.nullable(),
+});
+
+const feedQuery = z.object({
+  activity: activity.optional(),
+  nearby: z.enum(['true', 'false']).optional(),
+  before: z.iso.datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+type FeedRow = PostDoc & {
+  distance?: number;
+  author: { _id: ObjectId; name: string; avatarMediaId: ObjectId | null };
+  questTitle: string | null;
+};
+
+/**
+ * Posts the person may see: public or their own, never from someone in a block either way.
+ * Nearby uses $geoNear on rounded locations and returns only the distance.
+ */
+export async function queryFeed(
+  db: Collections,
+  me: ObjectId,
+  opts: { activity?: Activity; nearby?: boolean; before?: Date; limit: number; postId?: ObjectId; authorId?: ObjectId },
+): Promise<FeedPost[]> {
+  const blocked = await blockedIds(db, me);
+  const match: Document = {
+    $or: [{ visibility: 'public' }, { userId: me }],
+    userId: { $nin: blocked, ...(opts.authorId ? { $eq: opts.authorId } : {}) },
+  };
+  if (opts.activity) match.activity = opts.activity;
+  if (opts.before) match.createdAt = { $lt: opts.before };
+  if (opts.postId) match._id = opts.postId;
+
+  const pipeline: Document[] = [];
+  if (opts.nearby) {
+    const user = await db.users.findOne({ _id: me }, { projection: { location: 1 } });
+    if (!user?.location) return [];
+    pipeline.push({
+      $geoNear: {
+        near: user.location,
+        distanceField: 'distance',
+        maxDistance: NEARBY_METRES,
+        spherical: true,
+        query: match,
+      },
+    });
+  } else {
+    pipeline.push({ $match: match });
+  }
+  pipeline.push(
+    { $sort: { createdAt: -1 } },
+    { $limit: opts.limit },
+    {
+      $lookup: {
+        from: 'users',
+        localField: 'userId',
+        foreignField: '_id',
+        as: 'author',
+        pipeline: [{ $project: { name: 1, avatarMediaId: 1 } }],
+      },
+    },
+    { $unwind: '$author' },
+    {
+      $lookup: {
+        from: 'userQuests',
+        localField: 'userQuestId',
+        foreignField: '_id',
+        as: 'uq',
+        pipeline: [{ $project: { questId: 1 } }],
+      },
+    },
+    {
+      $lookup: {
+        from: 'quests',
+        localField: 'uq.questId',
+        foreignField: '_id',
+        as: 'q',
+        pipeline: [{ $project: { title: 1 } }],
+      },
+    },
+    { $set: { questTitle: { $ifNull: [{ $first: '$q.title' }, null] } } },
+    { $project: { uq: 0, q: 0 } },
+  );
+
+  const rows = await db.posts.aggregate<FeedRow>(pipeline).toArray();
+  const mine = await db.reactions
+    .find({ postId: { $in: rows.map((r) => r._id) }, userId: me }, { projection: { postId: 1, type: 1 } })
+    .toArray();
+
+  return rows.map((p) => ({
+    id: p._id.toHexString(),
+    author: { id: p.author._id.toHexString(), name: p.author.name, avatarUrl: avatarUrl(p.author) },
+    activity: p.activity,
+    questTitle: p.questTitle,
+    mediaUrl: mediaUrl(p.mediaId),
+    caption: p.caption,
+    feelingTag: p.feelingTag,
+    createdAt: p.createdAt.toISOString(),
+    distanceKm: p.distance != null ? metresToKm(p.distance) : null,
+    reactions: p.reactionCounts,
+    myReactions: mine.filter((r) => r.postId.equals(p._id)).map((r) => r.type),
+    commentCount: p.commentCount,
+  }));
+}
+
+export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
+  async function visiblePost(me: ObjectId, id: ObjectId) {
+    const [post] = await queryFeed(db, me, { postId: id, limit: 1 });
+    if (!post) throw notFound('This post');
+    return post;
+  }
+
+  app.post('/posts', async (req, reply): Promise<CreatePostResponse> => {
+    const body = parse(createBody, req.body);
+    const userQuestId = new ObjectId(body.userQuestId);
+    const mediaId = new ObjectId(body.mediaId);
+
+    const uq = await db.userQuests.findOne({ _id: userQuestId, userId: req.userId });
+    if (!uq || uq.status === 'skipped') throw notFound('This quest');
+    const quest = await db.quests.findOne({ _id: uq.questId });
+    if (!quest) throw notFound('This quest');
+    const media = await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next();
+    if (!media) throw badRequest('Add a photo to post your proof.', 'missing_media');
+
+    const postId = new ObjectId();
+    await db.posts.insertOne({
+      _id: postId,
+      userId: req.userId,
+      userQuestId,
+      activity: quest.activity,
+      mediaId,
+      caption: body.caption || null,
+      feelingTag: body.feelingTag,
+      visibility: body.visibility,
+      location: body.location ? toPoint(body.location) : null,
+      reactionCounts: { respect: 0, inspired: 0, count_me_in: 0 },
+      commentCount: 0,
+      createdAt: clock(),
+    });
+    const progress = await logProgress(db, req.userId, userQuestId, clock());
+    reply.status(201);
+    return { postId: postId.toHexString(), progress };
+  });
+
+  app.get('/feed', async (req) => {
+    const q = parse(feedQuery, req.query);
+    return queryFeed(db, req.userId, {
+      activity: q.activity,
+      nearby: q.nearby === 'true',
+      before: q.before ? new Date(q.before) : undefined,
+      limit: q.limit,
+    });
+  });
+
+  app.get<{ Params: { id: string } }>('/posts/:id', async (req) =>
+    visiblePost(req.userId, oid(req.params.id, 'This post')),
+  );
+
+  app.delete<{ Params: { id: string } }>('/posts/:id', async (req, reply) => {
+    const id = oid(req.params.id, 'This post');
+    const post = await db.posts.findOneAndDelete({ _id: id, userId: req.userId });
+    if (!post) throw notFound('This post');
+    await Promise.all([db.reactions.deleteMany({ postId: id }), db.comments.deleteMany({ postId: id })]);
+    return reply.status(204).send();
+  });
+
+  // Reactions are idempotent: PUT adds, DELETE removes. Counts change only when a row really changes.
+  app.put<{ Params: { id: string; type: string } }>('/posts/:id/reactions/:type', async (req, reply) => {
+    const type = parse(z.enum(REACTIONS), req.params.type) as ReactionType;
+    const postId = oid(req.params.id, 'This post');
+    await visiblePost(req.userId, postId);
+    try {
+      await db.reactions.insertOne({ _id: new ObjectId(), postId, userId: req.userId, type, createdAt: clock() });
+      await db.posts.updateOne({ _id: postId }, { $inc: { [`reactionCounts.${type}`]: 1 } });
+    } catch (e) {
+      if (!(e instanceof MongoServerError && e.code === 11000)) throw e;
+    }
+    return reply.status(204).send();
+  });
+
+  app.delete<{ Params: { id: string; type: string } }>('/posts/:id/reactions/:type', async (req, reply) => {
+    const type = parse(z.enum(REACTIONS), req.params.type) as ReactionType;
+    const postId = oid(req.params.id, 'This post');
+    const res = await db.reactions.deleteOne({ postId, userId: req.userId, type });
+    if (res.deletedCount) await db.posts.updateOne({ _id: postId }, { $inc: { [`reactionCounts.${type}`]: -1 } });
+    return reply.status(204).send();
+  });
+
+  app.get<{ Params: { id: string } }>('/posts/:id/comments', async (req): Promise<Comment[]> => {
+    const postId = oid(req.params.id, 'This post');
+    await visiblePost(req.userId, postId);
+    const blocked = await blockedIds(db, req.userId);
+    const rows = await db.comments
+      .aggregate<{ _id: ObjectId; body: string; createdAt: Date; author: { _id: ObjectId; name: string } }>([
+        { $match: { postId, userId: { $nin: blocked } } },
+        { $sort: { createdAt: 1 } },
+        { $limit: 200 },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'userId',
+            foreignField: '_id',
+            as: 'author',
+            pipeline: [{ $project: { name: 1 } }],
+          },
+        },
+        { $unwind: '$author' },
+      ])
+      .toArray();
+    return rows.map((c) => ({
+      id: c._id.toHexString(),
+      author: { id: c.author._id.toHexString(), name: c.author.name },
+      body: c.body,
+      createdAt: c.createdAt.toISOString(),
+    }));
+  });
+
+  app.post<{ Params: { id: string } }>('/posts/:id/comments', async (req, reply) => {
+    const postId = oid(req.params.id, 'This post');
+    const { body } = parse(z.object({ body: trimmed(1, 500) }), req.body);
+    await visiblePost(req.userId, postId);
+    await db.comments.insertOne({ _id: new ObjectId(), postId, userId: req.userId, body, createdAt: clock() });
+    await db.posts.updateOne({ _id: postId }, { $inc: { commentCount: 1 } });
+    return reply.status(201).send();
+  });
+}

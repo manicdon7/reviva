@@ -1,0 +1,63 @@
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+
+const schema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    HOST: z.string().default('0.0.0.0'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
+    MONGODB_DB: z.string().min(1).default('reviva'),
+    JWT_SECRET: z.string().optional(),
+    TWILIO_ACCOUNT_SID: z.string().optional(),
+    TWILIO_AUTH_TOKEN: z.string().optional(),
+    TWILIO_VERIFY_SERVICE_SID: z.string().optional(),
+    DEV_OTP_CODE: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional()
+      .or(z.literal('')),
+    EXPO_ACCESS_TOKEN: z.string().optional(),
+  })
+  .transform((env) => {
+    const twilio =
+      env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_VERIFY_SERVICE_SID
+        ? {
+            accountSid: env.TWILIO_ACCOUNT_SID,
+            authToken: env.TWILIO_AUTH_TOKEN,
+            serviceSid: env.TWILIO_VERIFY_SERVICE_SID,
+          }
+        : null;
+    return {
+      env: env.NODE_ENV,
+      host: env.HOST,
+      port: env.PORT,
+      mongoUri: env.MONGODB_URI,
+      mongoDb: env.MONGODB_DB,
+      jwtSecret: env.JWT_SECRET ?? '',
+      twilio,
+      devOtpCode: env.DEV_OTP_CODE || null,
+      expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
+    };
+  });
+
+export type Config = z.infer<typeof schema>;
+
+/** Reads and checks the environment once at startup. Fails fast with a readable message. */
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const lines = parsed.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+    throw new Error(`Invalid server configuration:\n${lines}`);
+  }
+  const config = parsed.data;
+
+  if (config.env === 'production') {
+    if (config.jwtSecret.length < 32) throw new Error('JWT_SECRET must be at least 32 characters in production.');
+    if (!config.twilio) throw new Error('Twilio Verify must be configured in production.');
+  } else if (config.jwtSecret.length < 32) {
+    // Fine for local work: tokens stop working when the server restarts.
+    config.jwtSecret = randomBytes(48).toString('base64');
+  }
+  return config;
+}
