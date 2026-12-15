@@ -1,0 +1,99 @@
+import type { FastifyInstance } from 'fastify';
+import type { ObjectId } from 'mongodb';
+import { z } from 'zod';
+import { SUGGESTED_ACTIVITIES, normaliseActivity, type ActivityItem, type SearchResult } from '../../../shared/api.js';
+import type { Deps } from '../deps.js';
+import { avatarUrl, mediaUrl } from '../lib/mappers.js';
+import { parse } from '../lib/validate.js';
+import { blockedIds } from '../services/safety.js';
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Explore's search, and the Activity inbox (Respect and comments on your posts). */
+export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
+  app.get('/search', async (req): Promise<SearchResult> => {
+    const { q } = parse(z.object({ q: z.string().trim().min(1).max(40) }), req.query);
+    const pattern = new RegExp(escapeRegex(q), 'i');
+    const blocked = await blockedIds(db, req.userId);
+
+    const [people, followed] = await Promise.all([
+      db.users
+        .find(
+          { name: pattern, onboarded: true, _id: { $nin: [...blocked, req.userId] } },
+          { projection: { name: 1, avatarMediaId: 1, city: 1 } },
+        )
+        .limit(20)
+        .toArray(),
+      db.users.distinct('interests.activity', { 'interests.activity': pattern }),
+    ]);
+
+    const needle = normaliseActivity(q) ?? q.toLowerCase();
+    const activities = [...new Set([...SUGGESTED_ACTIVITIES, ...(followed as string[])])]
+      .filter((a) => a.includes(needle))
+      .sort((a, b) => Number(!a.startsWith(needle)) - Number(!b.startsWith(needle)) || a.localeCompare(b))
+      .slice(0, 12);
+
+    return {
+      people: people.map((p) => ({ id: p._id.toHexString(), name: p.name, avatarUrl: avatarUrl(p), city: p.city })),
+      activities,
+    };
+  });
+
+  app.get('/activity', async (req): Promise<ActivityItem[]> => {
+    const me = req.userId;
+    const blocked = await blockedIds(db, me);
+    const mine = await db.posts
+      .find({ userId: me }, { projection: { mediaId: 1 } })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .toArray();
+    const postIds = mine.map((p) => p._id);
+    const media = new Map(mine.map((p) => [p._id.toHexString(), p.mediaId]));
+    const others = { $nin: [...blocked, me] };
+
+    const [respects, comments] = await Promise.all([
+      db.reactions
+        .find({ postId: { $in: postIds }, type: 'respect', userId: others })
+        .sort({ createdAt: -1 })
+        .limit(40)
+        .toArray(),
+      db.comments
+        .find({ postId: { $in: postIds }, userId: others })
+        .sort({ createdAt: -1 })
+        .limit(40)
+        .toArray(),
+    ]);
+    const actors = await db.users
+      .find(
+        { _id: { $in: [...respects, ...comments].map((r) => r.userId) } },
+        { projection: { name: 1, avatarMediaId: 1 } },
+      )
+      .toArray();
+    const actor = (id: ObjectId) => {
+      const u = actors.find((a) => a._id.equals(id));
+      return { id: id.toHexString(), name: u?.name ?? '', avatarUrl: u ? avatarUrl(u) : null };
+    };
+
+    const items: ActivityItem[] = [
+      ...respects.map((r) => ({
+        id: r._id.toHexString(),
+        kind: 'respect' as const,
+        actor: actor(r.userId),
+        postId: r.postId.toHexString(),
+        mediaUrl: mediaUrl(media.get(r.postId.toHexString())!),
+        body: null,
+        createdAt: r.createdAt.toISOString(),
+      })),
+      ...comments.map((c) => ({
+        id: c._id.toHexString(),
+        kind: 'comment' as const,
+        actor: actor(c.userId),
+        postId: c.postId.toHexString(),
+        mediaUrl: mediaUrl(media.get(c.postId.toHexString())!),
+        body: c.body,
+        createdAt: c.createdAt.toISOString(),
+      })),
+    ];
+    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 50);
+  });
+}

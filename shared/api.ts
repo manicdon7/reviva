@@ -102,6 +102,8 @@ export type PublicProfile = {
   interests: Interest[];
   goal: Goal | null;
   streak: Streak;
+  questCount: number;
+  meetupCount: number;
   completedQuests: UserQuest[];
   posts: { id: string; mediaUrl: string; activity: Activity; createdAt: string }[];
 };
@@ -170,6 +172,12 @@ export type FeedPost = {
   reactions: Record<ReactionType, number>;
   myReactions: ReactionType[];
   commentCount: number;
+  /** The post finished its quest (the last session of it). */
+  questCompleted: boolean;
+  /** Name of the most recent person to give Respect, for "Respect from X and N others". */
+  respectBy: string | null;
+  /** Saved by the viewer. */
+  saved: boolean;
 };
 
 export type Comment = { id: string; author: { id: string; name: string }; body: string; createdAt: string };
@@ -225,6 +233,22 @@ export type CreateMeetupRequest = {
 };
 
 export type Venue = { id: string; name: string; location: Coords; distanceKm: number };
+
+// --- Discovery and activity -------------------------------------------------
+
+export type PersonResult = { id: string; name: string; avatarUrl: string | null; city: string };
+export type SearchResult = { people: PersonResult[]; activities: string[] };
+
+/** Something that happened to your posts: a Respect or a comment from someone else. */
+export type ActivityItem = {
+  id: string;
+  kind: 'respect' | 'comment';
+  actor: { id: string; name: string; avatarUrl: string | null };
+  postId: string;
+  mediaUrl: string;
+  body: string | null;
+  createdAt: string;
+};
 
 // --- Safety -----------------------------------------------------------------
 

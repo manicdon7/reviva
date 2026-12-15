@@ -11,10 +11,22 @@ export function initials(name: string) {
 export function timeAgo(iso: string) {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return 'Just now';
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+  if (s < 3600) return plural(Math.floor(s / 60), 'minute');
+  if (s < 86400) return plural(Math.floor(s / 3600), 'hour');
   const d = Math.floor(s / 86400);
-  return d === 1 ? 'Yesterday' : `${d} days ago`;
+  if (d === 1) return 'Yesterday';
+  if (d < 7) return plural(d, 'day');
+  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+/** Short form for tight spots: "5m", "2h", "3d". */
+export function timeShort(iso: string) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'now';
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
 }
 
 export function meetupDay(iso: string) {

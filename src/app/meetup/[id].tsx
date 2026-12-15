@@ -37,12 +37,7 @@ export default function MeetupScreen() {
   useFocusEffect(load);
 
   if (!m)
-    return (
-      <Screen>
-        <Header title="" back />
-        {error ? <Notice tone="danger">{error}</Notice> : null}
-      </Screen>
-    );
+    return <Screen header={<Header title="" back />}>{error ? <Notice tone="danger">{error}</Notice> : null}</Screen>;
 
   const host = m.host.id === me;
   const joined = m.joined;
@@ -118,24 +113,26 @@ export default function MeetupScreen() {
           </View>
         )
       }
+      header={
+        <Header
+          title=""
+          back
+          right={
+            !host ? (
+              <IconButton
+                icon="flag"
+                label="Report or block"
+                onPress={() =>
+                  setSafety({ type: 'meetup', id: m.id, userId: m.host.id, userName: m.host.name || 'the host' })
+                }
+              />
+            ) : null
+          }
+        />
+      }
     >
-      <Header
-        title=""
-        back
-        right={
-          !host ? (
-            <IconButton
-              icon="flag"
-              label="Report or block"
-              onPress={() =>
-                setSafety({ type: 'meetup', id: m.id, userId: m.host.id, userName: m.host.name || 'the host' })
-              }
-            />
-          ) : null
-        }
-      />
       <View style={styles.titleBlock}>
-        <Chip tone="soft" icon={activityIcon(m.activity)}>
+        <Chip tone="tag" icon={activityIcon(m.activity)}>
           {activityLabel(m.activity)}
         </Chip>
         <T v="display-lg" accessibilityRole="header">
@@ -149,8 +146,8 @@ export default function MeetupScreen() {
         <Row icon="map-pin" text={m.placeName} />
         <Row icon="users" text={`${m.going} of ${m.maxPeople} going`} />
         <View style={styles.tags}>
-          {m.beginnerFriendly ? <Chip tone="soft">Beginner-friendly</Chip> : null}
-          {m.womenOnly ? <Chip tone="soft">Women only</Chip> : null}
+          {m.beginnerFriendly ? <Chip tone="tag">Beginner-friendly</Chip> : null}
+          {m.womenOnly ? <Chip tone="tag">Women only</Chip> : null}
         </View>
       </View>
 
@@ -172,7 +169,7 @@ export default function MeetupScreen() {
             <T v="body" style={styles.flex}>
               {a.name || 'Reviva member'}
             </T>
-            {a.id === m.host.id ? <Chip tone="lime">Host</Chip> : null}
+            {a.id === m.host.id ? <Chip tone="tag">Host</Chip> : null}
           </Pressable>
         ))}
       </Section>

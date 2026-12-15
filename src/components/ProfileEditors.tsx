@@ -77,7 +77,7 @@ export function ActivitiesEditor() {
         </View>
       ))}
       {msg ? <Notice tone={msg.danger ? 'danger' : 'info'}>{msg.text}</Notice> : null}
-      <Button onPress={save} loading={busy}>
+      <Button variant="secondary" onPress={save} loading={busy}>
         Save activities
       </Button>
     </Section>
@@ -118,7 +118,7 @@ export function GoalEditor() {
       {activity ? (
         <View style={styles.chips}>
           {goalIdeas(activity).map((g) => (
-            <Chip key={g} tone="soft" selected={title === g} onPress={() => setTitle(g)}>
+            <Chip key={g} selected={title === g} onPress={() => setTitle(g)}>
               {g}
             </Chip>
           ))}
@@ -132,7 +132,7 @@ export function GoalEditor() {
         placeholder="Run 5 km without stopping"
       />
       {msg ? <Notice tone={msg.danger ? 'danger' : 'info'}>{msg.text}</Notice> : null}
-      <Button onPress={save} loading={busy}>
+      <Button variant="secondary" onPress={save} loading={busy}>
         Save goal
       </Button>
     </Section>

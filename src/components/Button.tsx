@@ -4,9 +4,12 @@ import { fonts, radius, space, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { usePressScale } from './usePress';
 
-type Variant = 'primary' | 'dark' | 'outline' | 'ghost' | 'danger';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
-/** One primary per screen, for the next step in the quest loop. */
+/**
+ * Soft corners, 44 px tall (40 small), one primary per screen.
+ * primary: green; secondary: grey fill ("Edit profile"); outline: "Not now"; ghost: green text ("Skip").
+ */
 export function Button({
   children,
   onPress,
@@ -35,10 +38,10 @@ export function Button({
   const palette = (
     {
       primary: { bg: c.brand, fg: 'onBrand', border: 'transparent', pressed: c.brandHover },
-      dark: { bg: c.deep, fg: 'onDeep', border: 'transparent', pressed: c.deep },
-      outline: { bg: 'transparent', fg: 'ink', border: c.lineStrong, pressed: c.brandTint },
-      ghost: { bg: 'transparent', fg: 'ink', border: 'transparent', pressed: c.brandTint },
-      danger: { bg: 'transparent', fg: 'danger', border: c.danger, pressed: c.brandTint },
+      secondary: { bg: c.surfaceSunk, fg: 'ink', border: 'transparent', pressed: c.line },
+      outline: { bg: c.surface, fg: 'ink', border: c.lineStrong, pressed: c.surfaceSunk },
+      ghost: { bg: 'transparent', fg: 'accentText', border: 'transparent', pressed: c.surfaceSunk },
+      danger: { bg: c.surface, fg: 'danger', border: c.danger, pressed: c.surfaceSunk },
     } as const
   )[variant];
   const off = disabled || loading;
@@ -52,6 +55,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         size === 'sm' ? styles.sm : styles.md,
+        variant === 'ghost' && styles.ghost,
         { backgroundColor: pressed ? palette.pressed : palette.bg, borderColor: palette.border },
         block && styles.block,
         off && styles.disabled,
@@ -77,14 +81,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[2],
-    borderWidth: 2,
+    borderWidth: 1,
     borderRadius: radius.md,
     alignSelf: 'flex-start',
   },
-  md: { minHeight: 48, paddingHorizontal: space[5] },
+  md: { minHeight: 44, paddingHorizontal: 20 },
   sm: { minHeight: 40, paddingHorizontal: space[4] },
+  ghost: { paddingHorizontal: space[2] },
   block: { alignSelf: 'stretch' },
   disabled: { opacity: 0.45 },
-  label: { fontFamily: fonts.sans700, fontSize: 16, lineHeight: 24 },
-  labelSm: { fontFamily: fonts.sans700, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20 },
+  labelSm: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20 },
 });

@@ -73,9 +73,7 @@ export default function Settings() {
   };
 
   return (
-    <Screen edges={['top', 'bottom']}>
-      <Header title="Settings" back />
-
+    <Screen edges={['top', 'bottom']} header={<Header title="Settings" back />}>
       <Section title="Profile">
         <View style={styles.row}>
           <Avatar name={profile?.name ?? ''} uri={profile?.avatarUrl} size={64} />
@@ -93,7 +91,7 @@ export default function Settings() {
           multiline
         />
         {msg ? <Notice tone={msg.danger ? 'danger' : 'info'}>{msg.text}</Notice> : null}
-        <Button onPress={save} loading={busy}>
+        <Button variant="secondary" onPress={save} loading={busy}>
           Save
         </Button>
       </Section>

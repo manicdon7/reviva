@@ -9,6 +9,7 @@ import type { Deps } from './deps.js';
 import { HttpError, unauthorized } from './lib/errors.js';
 import { activityRoutes } from './routes/activities.js';
 import { authRoutes } from './routes/auth.js';
+import { discoverRoutes } from './routes/discover.js';
 import { chatRoutes } from './routes/chats.js';
 import { mediaRoutes, MAX_UPLOAD_BYTES } from './routes/media.js';
 import { meRoutes } from './routes/me.js';
@@ -106,6 +107,7 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
         });
         await meRoutes(scope, deps);
         await activityRoutes(scope, deps);
+        await discoverRoutes(scope, deps);
         await questRoutes(scope, deps);
         await mediaRoutes(scope, deps);
         await postRoutes(scope, deps);

@@ -4,7 +4,7 @@ import { GridFSBucket, MongoClient } from 'mongodb';
 import type { Interest, Me, OnboardingRequest } from '../../shared/api.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
-import { ensureIndexes, type Database } from '../src/db.js';
+import { collections, ensureIndexes, type Database } from '../src/db.js';
 import { seed } from '../src/seed/seed.js';
 import { devOtp } from '../src/services/otp.js';
 import { noopPush, type PushMessage } from '../src/services/push.js';
@@ -26,26 +26,9 @@ export async function startApp(): Promise<TestCtx> {
   const mongo = await MongoMemoryServer.create();
   const client = await MongoClient.connect(mongo.getUri());
   const raw = client.db('reviva-test');
-  const collections = {
-    users: raw.collection('users'),
-    goals: raw.collection('goals'),
-    quests: raw.collection('quests'),
-    userQuests: raw.collection('userQuests'),
-    posts: raw.collection('posts'),
-    reactions: raw.collection('reactions'),
-    comments: raw.collection('comments'),
-    conversations: raw.collection('conversations'),
-    messages: raw.collection('messages'),
-    meetups: raw.collection('meetups'),
-    venues: raw.collection('venues'),
-    blocks: raw.collection('blocks'),
-    reports: raw.collection('reports'),
-    sessions: raw.collection('sessions'),
-    otps: raw.collection('otps'),
-    pushTokens: raw.collection('pushTokens'),
-  } as unknown as Omit<Database, 'db' | 'media' | 'close'>;
+
   const db: Database = {
-    ...collections,
+    ...collections(raw),
     db: raw,
     media: new GridFSBucket(raw, { bucketName: 'media' }),
     close: () => client.close(),

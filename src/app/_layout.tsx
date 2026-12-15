@@ -84,6 +84,7 @@ function Navigator() {
           <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="meetup/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="activity" />
         </Stack.Protected>
       </Stack>
     </UnreadProvider>

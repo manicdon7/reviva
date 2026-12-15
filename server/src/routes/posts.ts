@@ -34,6 +34,8 @@ type FeedRow = PostDoc & {
   distance?: number;
   author: { _id: ObjectId; name: string; avatarMediaId: ObjectId | null };
   questTitle: string | null;
+  questCompleted: boolean;
+  respectBy: string | null;
 };
 
 /**
@@ -43,7 +45,15 @@ type FeedRow = PostDoc & {
 export async function queryFeed(
   db: Collections,
   me: ObjectId,
-  opts: { activity?: Activity; nearby?: boolean; before?: Date; limit: number; postId?: ObjectId; authorId?: ObjectId },
+  opts: {
+    activity?: Activity;
+    nearby?: boolean;
+    before?: Date;
+    limit: number;
+    postId?: ObjectId;
+    postIds?: ObjectId[];
+    authorId?: ObjectId;
+  },
 ): Promise<FeedPost[]> {
   const blocked = await blockedIds(db, me);
   const match: Document = {
@@ -53,6 +63,7 @@ export async function queryFeed(
   if (opts.activity) match.activity = opts.activity;
   if (opts.before) match.createdAt = { $lt: opts.before };
   if (opts.postId) match._id = opts.postId;
+  if (opts.postIds) match._id = { $in: opts.postIds };
 
   const pipeline: Document[] = [];
   if (opts.nearby) {
@@ -89,7 +100,7 @@ export async function queryFeed(
         localField: 'userQuestId',
         foreignField: '_id',
         as: 'uq',
-        pipeline: [{ $project: { questId: 1 } }],
+        pipeline: [{ $project: { questId: 1, status: 1 } }],
       },
     },
     {
@@ -101,14 +112,45 @@ export async function queryFeed(
         pipeline: [{ $project: { title: 1 } }],
       },
     },
-    { $set: { questTitle: { $ifNull: [{ $first: '$q.title' }, null] } } },
-    { $project: { uq: 0, q: 0 } },
+    // The most recent Respect, for "Respect from X and N others".
+    {
+      $lookup: {
+        from: 'reactions',
+        let: { postId: '$_id' },
+        as: 'lastRespect',
+        pipeline: [
+          { $match: { $expr: { $eq: ['$postId', '$$postId'] }, type: 'respect', userId: { $nin: blocked } } },
+          { $sort: { createdAt: -1 } },
+          { $limit: 1 },
+          {
+            $lookup: {
+              from: 'users',
+              localField: 'userId',
+              foreignField: '_id',
+              as: 'u',
+              pipeline: [{ $project: { name: 1 } }],
+            },
+          },
+          { $project: { name: { $first: '$u.name' } } },
+        ],
+      },
+    },
+    {
+      $set: {
+        questTitle: { $ifNull: [{ $first: '$q.title' }, null] },
+        questCompleted: { $eq: [{ $first: '$uq.status' }, 'completed'] },
+        respectBy: { $ifNull: [{ $first: '$lastRespect.name' }, null] },
+      },
+    },
+    { $project: { uq: 0, q: 0, lastRespect: 0 } },
   );
 
   const rows = await db.posts.aggregate<FeedRow>(pipeline).toArray();
-  const mine = await db.reactions
-    .find({ postId: { $in: rows.map((r) => r._id) }, userId: me }, { projection: { postId: 1, type: 1 } })
-    .toArray();
+  const ids = rows.map((r) => r._id);
+  const [mine, saves] = await Promise.all([
+    db.reactions.find({ postId: { $in: ids }, userId: me }, { projection: { postId: 1, type: 1 } }).toArray(),
+    db.saves.find({ postId: { $in: ids }, userId: me }, { projection: { postId: 1 } }).toArray(),
+  ]);
 
   return rows.map((p) => ({
     id: p._id.toHexString(),
@@ -123,6 +165,9 @@ export async function queryFeed(
     reactions: p.reactionCounts,
     myReactions: mine.filter((r) => r.postId.equals(p._id)).map((r) => r.type),
     commentCount: p.commentCount,
+    questCompleted: p.questCompleted,
+    respectBy: p.respectBy,
+    saved: saves.some((s) => s.postId.equals(p._id)),
   }));
 }
 
@@ -186,6 +231,7 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     await Promise.all([
       db.reactions.deleteMany({ postId: id }),
       db.comments.deleteMany({ postId: id }),
+      db.saves.deleteMany({ postId: id }),
       db.media.delete(post.mediaId).catch(() => {}), // the photo goes too, so no file is left behind
     ]);
     return reply.status(204).send();
@@ -211,6 +257,31 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     const res = await db.reactions.deleteOne({ postId, userId: req.userId, type });
     if (res.deletedCount) await db.posts.updateOne({ _id: postId }, { $inc: { [`reactionCounts.${type}`]: -1 } });
     return reply.status(204).send();
+  });
+
+  // Saving is idempotent too. Saved posts are private to the person who saved them.
+  app.put<{ Params: { id: string } }>('/posts/:id/save', async (req, reply) => {
+    const postId = oid(req.params.id, 'This post');
+    await visiblePost(req.userId, postId);
+    await db.saves.updateOne(
+      { userId: req.userId, postId },
+      { $setOnInsert: { _id: new ObjectId(), createdAt: clock() } },
+      { upsert: true },
+    );
+    return reply.status(204).send();
+  });
+
+  app.delete<{ Params: { id: string } }>('/posts/:id/save', async (req, reply) => {
+    await db.saves.deleteOne({ userId: req.userId, postId: oid(req.params.id, 'This post') });
+    return reply.status(204).send();
+  });
+
+  /** Your saved posts, most recently saved first. Posts that are now hidden drop out. */
+  app.get('/me/saved', async (req): Promise<FeedPost[]> => {
+    const saves = await db.saves.find({ userId: req.userId }).sort({ createdAt: -1 }).limit(60).toArray();
+    const posts = await queryFeed(db, req.userId, { postIds: saves.map((s) => s.postId), limit: 60 });
+    const order = new Map(saves.map((s, i) => [s.postId.toHexString(), i]));
+    return posts.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   });
 
   app.get<{ Params: { id: string } }>('/posts/:id/comments', async (req): Promise<Comment[]> => {

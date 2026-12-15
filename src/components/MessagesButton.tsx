@@ -8,7 +8,7 @@ export function MessagesButton() {
   const { unread } = useUnread();
   return (
     <IconButton
-      icon="message-circle"
+      icon="share"
       label={unread ? 'Messages, unread' : 'Messages'}
       badge={unread}
       onPress={() => router.push('/chats')}

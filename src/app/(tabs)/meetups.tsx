@@ -1,26 +1,32 @@
+import type { MeetupSummary } from '@shared/api';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button } from '@/components/Button';
 import { ActivityFilter } from '@/components/ActivityFilter';
+import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
-import { Notice } from '@/components/Field';
+import { Notice, SearchField } from '@/components/Field';
+import { Icon } from '@/components/Icon';
 import { MeetupCard } from '@/components/MeetupCard';
-import { Header, Screen } from '@/components/Screen';
+import { Header, IconButton, Screen } from '@/components/Screen';
+import { T } from '@/components/Text';
 import { joinMeetup, leaveMeetup, nearbyMeetups } from '@/lib/api';
-import type { Activity } from '@/lib/activities';
+import { activityLabel } from '@/lib/activities';
+import { useMe } from '@/lib/auth';
 import { errorText, meetupDay, meetupTime } from '@/lib/format';
 import { getCoords } from '@/lib/location';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
-import type { MeetupSummary } from '@shared/api';
-import { space } from '@/theme';
+import { space, useTheme } from '@/theme';
 
 export default function Meetups() {
+  const { c } = useTheme();
   const router = useRouter();
-  const [activity, setActivity] = useState<Activity | null>(null);
+  const me = useMe();
+  const [activity, setActivity] = useState<string | null>(null);
   const [beginner, setBeginner] = useState(false);
   const [women, setWomen] = useState(false);
+  const [query, setQuery] = useState('');
   const [items, setItems] = useState<MeetupSummary[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +43,7 @@ export default function Meetups() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load]),
   );
 
@@ -50,50 +56,81 @@ export default function Meetups() {
         await joinMeetup(m.id);
         await scheduleMeetupReminder(m.id, m.title, m.placeName, new Date(m.startsAt));
       }
-      load();
+      await load();
     } catch (e) {
       setError(errorText(e));
     }
   };
 
-  const shown = (items ?? []).filter((m) => (!beginner || m.beginnerFriendly) && (!women || m.womenOnly));
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (items ?? []).filter(
+      (m) =>
+        (!beginner || m.beginnerFriendly) &&
+        (!women || m.womenOnly) &&
+        (!q || `${m.title} ${m.placeName} ${m.activity}`.toLowerCase().includes(q)),
+    );
+  }, [items, beginner, women, query]);
 
   return (
     <Screen
+      padded={false}
       refreshing={refreshing}
       onRefresh={async () => {
         setRefreshing(true);
         await load();
         setRefreshing(false);
       }}
+      header={
+        <Header
+          title="Meetups"
+          right={<IconButton icon="plus-box" label="Host a meetup" onPress={() => router.push('/meetup/new')} />}
+        />
+      }
     >
-      <Header title="Meetups" />
-      <View style={styles.filters}>
-        <ActivityFilter value={activity} onChange={setActivity} />
-        <View style={styles.row}>
-          <Chip selected={beginner} onPress={() => setBeginner(!beginner)}>
-            Beginner-friendly
-          </Chip>
-          <Chip selected={women} onPress={() => setWomen(!women)}>
-            Women only
-          </Chip>
-        </View>
+      <View style={styles.pad}>
+        <SearchField value={query} onChangeText={setQuery} placeholder="Search meetups" />
       </View>
-
-      <Button block icon="plus" onPress={() => router.push('/meetup/new')}>
-        Host a meetup
-      </Button>
-      {error ? <Notice tone="danger">{error}</Notice> : null}
+      <ActivityFilter
+        value={activity}
+        onChange={setActivity}
+        extra={
+          <>
+            <Chip selected={beginner} onPress={() => setBeginner(!beginner)}>
+              Beginner-friendly
+            </Chip>
+            <Chip selected={women} onPress={() => setWomen(!women)}>
+              Women only
+            </Chip>
+          </>
+        }
+      />
+      <View style={[styles.safety, { borderTopColor: c.line }]}>
+        <Icon name="shield-check" size={16} color="inkMuted" />
+        <T v="caption" color="inkMuted" style={styles.flex}>
+          Public places only. Report anything that feels wrong.
+        </T>
+      </View>
+      {error ? (
+        <View style={styles.pad}>
+          <Notice tone="danger">{error}</Notice>
+        </View>
+      ) : null}
 
       {items && shown.length === 0 ? (
         <EmptyState
           icon="users"
-          title="No meetups near you yet."
+          title={query || activity ? 'No meetups match.' : 'No meetups near you yet.'}
           body="Host one at a public place. People nearby who do the same activity will see it."
+          action={
+            <Button onPress={() => router.push('/meetup/new')} icon="plus">
+              Host a meetup
+            </Button>
+          }
         />
       ) : null}
 
-      <View style={styles.list}>
+      <View style={shown.length ? [styles.list, { borderTopColor: c.line }] : null}>
         {shown.map((m) => (
           <MeetupCard
             key={m.id}
@@ -104,8 +141,14 @@ export default function Meetups() {
             going={m.going}
             max={m.maxPeople}
             joined={m.joined}
-            tags={[m.beginnerFriendly && 'Beginner-friendly', m.womenOnly && 'Women only'].filter(Boolean) as string[]}
-            onJoin={() => toggleJoin(m)}
+            note={[
+              m.host.id === me ? 'You are hosting' : activityLabel(m.activity),
+              m.beginnerFriendly && 'Beginner-friendly',
+              m.womenOnly && 'Women only',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            onJoin={m.host.id === me ? undefined : () => toggleJoin(m)}
             onPress={() => router.push(`/meetup/${m.id}`)}
           />
         ))}
@@ -115,7 +158,16 @@ export default function Meetups() {
 }
 
 const styles = StyleSheet.create({
-  filters: { gap: space[2] },
-  row: { flexDirection: 'row', gap: space[2] },
-  list: { gap: space[4] },
+  flex: { flex: 1 },
+  pad: { paddingHorizontal: space[4], paddingTop: space[1], paddingBottom: space[3] },
+  safety: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: space[4],
+    paddingVertical: space[3],
+    marginTop: space[3],
+    borderTopWidth: StyleSheet.hairlineWidth * 2,
+  },
+  list: { borderTopWidth: StyleSheet.hairlineWidth * 2 },
 });

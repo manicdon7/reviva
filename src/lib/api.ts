@@ -2,6 +2,8 @@
 import type {
   Activity,
   ActivityInfo,
+  ActivityItem,
+  SearchResult,
   UpdateGoalRequest,
   UpdateInterestsRequest,
   BlockedUser,
@@ -83,6 +85,11 @@ export const getFeed = (opts: { activity?: Activity | null; nearby?: boolean; be
     query: { activity: opts.activity, nearby: opts.nearby ? 'true' : undefined, before: opts.before },
   });
 export const getPost = (id: string) => request<FeedPost>(`/posts/${id}`);
+export const setSaved = (postId: string, on: boolean) =>
+  request<void>(`/posts/${postId}/save`, { method: on ? 'PUT' : 'DELETE' });
+export const getSaved = () => request<FeedPost[]>('/me/saved');
+export const search = (q: string) => request<SearchResult>('/search', { query: { q } });
+export const getActivityInbox = () => request<ActivityItem[]>('/activity');
 export const deletePost = (id: string) => request<void>(`/posts/${id}`, { method: 'DELETE' });
 export const setReaction = (postId: string, type: ReactionType, on: boolean) =>
   request<void>(`/posts/${postId}/reactions/${type}`, { method: on ? 'PUT' : 'DELETE' });

@@ -14,7 +14,7 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
     const user = await db.users.findOne({ _id: id, onboarded: true });
     if (!user || (!id.equals(req.userId) && (await isBlocked(db, req.userId, id)))) throw notFound('This profile');
 
-    const [goal, done, posts] = await Promise.all([
+    const [goal, done, posts, questCount, meetupCount] = await Promise.all([
       db.goals.findOne({ userId: id, status: 'active' }),
       db.userQuests
         .aggregate<UserQuestDoc & { quest: QuestDoc }>([
@@ -26,6 +26,8 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
         ])
         .toArray(),
       queryFeed(db, req.userId, { authorId: id, limit: 30 }),
+      db.userQuests.countDocuments({ userId: id, status: 'completed' }),
+      db.meetups.countDocuments({ attendees: id, cancelled: false }),
     ]);
 
     return {
@@ -38,6 +40,8 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
       interests: user.interests,
       goal: toGoal(goal),
       streak: user.streak,
+      questCount,
+      meetupCount,
       completedQuests: done.map((uq) => toUserQuest(uq, uq.quest)),
       posts: posts.map((p) => ({ id: p.id, mediaUrl: p.mediaUrl, activity: p.activity, createdAt: p.createdAt })),
     };

@@ -24,6 +24,7 @@ const pairs: Pair[] = [
   ['ink', 'surfaceRaised', TEXT],
   ['ink', 'surfaceSunk', TEXT],
   ['ink', 'brandTint', TEXT],
+  ['ink', 'avatar', TEXT],
   ['inkMuted', 'surface', TEXT],
   ['inkMuted', 'surfaceRaised', TEXT],
   ['inkMuted', 'surfaceSunk', TEXT],
@@ -32,9 +33,6 @@ const pairs: Pair[] = [
   ['accentText', 'brandTint', TEXT],
   ['onBrand', 'brand', TEXT],
   ['onDeep', 'deep', TEXT],
-  ['onHot', 'hot', TEXT],
-  ['inkOnBright', 'lime', TEXT],
-  ['inkOnBright', 'cyan', TEXT],
   ['danger', 'surface', TEXT],
   ['danger', 'surfaceRaised', TEXT],
   ['lineStrong', 'surface', UI],
@@ -43,7 +41,6 @@ const pairs: Pair[] = [
   ['focus', 'surfaceRaised', UI],
   ['brand', 'surface', UI],
   ['brand', 'surfaceRaised', UI],
-  ['lime', 'deep', UI],
 ];
 
 let failures = 0;

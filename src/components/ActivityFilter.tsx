@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { activityIcon, activityLabel } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
@@ -10,9 +10,12 @@ import { Chip } from './Chip';
 export function ActivityFilter({
   value,
   onChange,
+  extra,
 }: {
   value: string | null;
   onChange: (activity: string | null) => void;
+  /** Chips shown right after "All", such as a Nearby toggle. */
+  extra?: ReactNode;
 }) {
   const { me } = useAuth();
   const popular = useActivities();
@@ -22,10 +25,16 @@ export function ActivityFilter({
   }, [me, popular, value]);
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.row}
+      style={styles.scroll}
+    >
       <Chip selected={!value} onPress={() => onChange(null)}>
         All
       </Chip>
+      {extra}
       {options.map((a) => (
         <Chip key={a} icon={activityIcon(a)} selected={value === a} onPress={() => onChange(value === a ? null : a)}>
           {activityLabel(a)}
@@ -35,4 +44,7 @@ export function ActivityFilter({
   );
 }
 
-const styles = StyleSheet.create({ row: { flexDirection: 'row', gap: space[2], flexWrap: 'nowrap' } });
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[4] },
+  scroll: { flexGrow: 0, width: '100%', alignSelf: 'stretch' },
+});

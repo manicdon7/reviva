@@ -41,8 +41,8 @@ export default function NewQuest() {
           Add quest
         </Button>
       }
+      header={<Header title="Your own quest" back />}
     >
-      <Header title="Your own quest" back />
       <Field
         label="Quest"
         placeholder="Swim 3 times this week"

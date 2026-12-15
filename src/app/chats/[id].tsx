@@ -76,7 +76,7 @@ export default function Thread() {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.fill, { backgroundColor: c.surface }]}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.pad}>
+        <View>
           <Header
             title={peer?.name ?? ''}
             back

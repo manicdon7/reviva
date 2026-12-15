@@ -5,12 +5,20 @@ Set a goal. Finish it. Meet the people doing the same.
 A mobile app for personal-growth quests across sports, creative and learning activities, with proof posts
 and local meetups. Closed beta in Chennai.
 
-| Part                       | Stack                                                                                        |
-| -------------------------- | -------------------------------------------------------------------------------------------- |
-| App (`/`)                  | Expo SDK 58, Expo Router, TypeScript, Material Community Icons, "Volt" theme (Day and Night) |
-| API (`server/`)            | Node 22, Fastify 5, MongoDB 7 driver, Zod, JWT (jose), WebSocket                             |
-| Contract (`shared/api.ts`) | Request and response types imported by both sides                                            |
-| Database                   | MongoDB Atlas: geo (2dsphere) indexes for Nearby, GridFS for photos                          |
+| Part                       | Stack                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| App (`/`)                  | Expo SDK 58, Expo Router, TypeScript, Material Community Icons, design from the "Reviva UI kit" (light and dark) |
+| API (`server/`)            | Node 22, Fastify 5, MongoDB 7 driver, Zod, JWT (jose), WebSocket                                                 |
+| Contract (`shared/api.ts`) | Request and response types imported by both sides                                                                |
+| Database                   | MongoDB Atlas: geo (2dsphere) indexes for Nearby, GridFS for photos                                              |
+
+## Design
+
+The UI follows the "Reviva UI kit" design canvas: white screens, ink text, one calm green
+(`#17705D`), hairlines instead of shadows, Archivo for headings and Public Sans for text. Tokens live in
+`src/theme/tokens.ts`. Five tabs, icons only: Home (feed and quest stories), Explore (search and
+browse), Post proof (this week's quests), Meetups, Profile. The kit's muted grey is darkened slightly
+(`#666D7A`) so it passes 4.5:1 on the grey fill, and the dark theme mirrors the kit.
 
 ## Run it locally
 
@@ -45,7 +53,7 @@ cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory Mo
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
 npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
-cd server && npm run typecheck && npm test                  # API: 33 tests against an in-memory MongoDB
+cd server && npm run typecheck && npm test                  # API: 38 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -112,17 +120,18 @@ and of blocked people are hidden. Reports wait in the `reports` collection with 
 All routes are under `/v1`, take and return JSON, and need `Authorization: Bearer <access token>` unless marked
 public. Errors look like `{ "error": { "code": "full", "message": "This meetup is full." } }`.
 
-| Area          | Routes                                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout`                                                                              |
-| Me            | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/interests`, `PUT /me/goal`, `PUT /me/location`, `POST /me/push-tokens`                                       |
-| Activities    | `GET /activities`                                                                                                                                             |
-| Quests        | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests`                                 |
-| Posts         | `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `GET/POST /posts/:id/comments` |
-| People        | `GET /users/:id`                                                                                                                                              |
-| Chat          | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws`                        |
-| Meetups       | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues`                                                         |
-| Safety        | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId`                                                                                                  |
+| Area          | Routes                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout`                                                                                                                             |
+| Me            | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/interests`, `PUT /me/goal`, `PUT /me/location`, `POST /me/push-tokens`                                                                                      |
+| Activities    | `GET /activities`                                                                                                                                                                                            |
+| Quests        | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests`                                                                                |
+| Posts         | `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `PUT/DELETE /posts/:id/save`, `GET /me/saved`, `GET/POST /posts/:id/comments` |
+| Discover      | `GET /search?q=`, `GET /activity`                                                                                                                                                                            |
+| People        | `GET /users/:id`                                                                                                                                                                                             |
+| Chat          | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws`                                                                       |
+| Meetups       | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues`                                                                                                        |
+| Safety        | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId`                                                                                                                                                 |
 
 ## Layout
 

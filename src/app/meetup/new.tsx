@@ -110,9 +110,8 @@ export default function NewMeetup() {
           Create meetup
         </Button>
       }
+      header={<Header title="Host a meetup" back />}
     >
-      <Header title="Host a meetup" back />
-
       <Section title="Activity">
         <ActivityPicker
           selected={[activity]}

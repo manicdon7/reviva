@@ -31,8 +31,7 @@ export default function Chats() {
   );
 
   return (
-    <Screen>
-      <Header title="Messages" back />
+    <Screen header={<Header title="Messages" back />}>
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {items && items.length === 0 ? (
         <EmptyState

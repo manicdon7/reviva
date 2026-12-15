@@ -159,7 +159,7 @@ export default function Onboarding() {
             <>
               <View style={styles.chips}>
                 {goalIdeas(goalActivity).map((g) => (
-                  <Chip key={g} tone="soft" selected={goalTitle === g} onPress={() => setGoalTitle(g)}>
+                  <Chip key={g} selected={goalTitle === g} onPress={() => setGoalTitle(g)}>
                     {g}
                   </Chip>
                 ))}

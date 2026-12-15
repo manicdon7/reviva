@@ -1,35 +1,41 @@
+import type { FeedPost, PublicProfile } from '@shared/api';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import type { PublicProfile } from '@shared/api';
-import { getProfile } from '@/lib/api';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { getProfile, getSaved } from '@/lib/api';
 import { activityIcon, activityLabel } from '@/lib/activities';
 import { errorText, liveStreak } from '@/lib/format';
 import { mediaSource } from '@/lib/http';
 import { radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
-import { Chip } from './Chip';
 import { EmptyState } from './EmptyState';
 import { Notice } from './Field';
 import { Icon } from './Icon';
-import { Section } from './Screen';
-import { StreakBadge } from './StreakBadge';
 import { T } from './Text';
 
-/** Profile header, streak, goal, interests, posts and completed quests. `actions` sits under the header. */
+type Tab = 'posts' | 'saved';
+
+/**
+ * A profile, laid out like the kit: photo and counts, name and bio, two actions, activity
+ * highlights, then a grid of posts (and, on your own profile, what you saved).
+ */
 export function ProfileView({
   userId,
+  isMe,
   actions,
   onLoaded,
 }: {
   userId: string;
+  isMe?: boolean;
   actions?: ReactNode;
   onLoaded?: (p: PublicProfile) => void;
 }) {
   const { c } = useTheme();
   const router = useRouter();
   const [p, setP] = useState<PublicProfile | null>(null);
+  const [saved, setSaved] = useState<FeedPost[] | null>(null);
+  const [tab, setTab] = useState<Tab>('posts');
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -43,134 +49,162 @@ export function ProfileView({
           onLoaded?.(profile);
         })
         .catch((e) => live && setError(errorText(e)));
+      if (isMe)
+        getSaved()
+          .then((s) => live && setSaved(s))
+          .catch(() => {});
       return () => {
         live = false;
       };
-    }, [userId, onLoaded]),
+    }, [userId, isMe, onLoaded]),
   );
 
-  if (error) return <Notice tone="danger">{error}</Notice>;
+  if (error) {
+    return (
+      <View style={styles.pad}>
+        <Notice tone="danger">{error}</Notice>
+      </View>
+    );
+  }
   if (!p) return null;
-  const s = liveStreak(p.streak);
+  const streak = liveStreak(p.streak).days;
+  const grid = tab === 'posts' ? p.posts.map((x) => ({ id: x.id, mediaUrl: x.mediaUrl })) : (saved ?? []);
 
   return (
-    <>
-      <View style={styles.head}>
-        <Avatar name={p.name} uri={p.avatarUrl} size={72} />
-        <View style={styles.flex}>
-          <T v="display-md">{p.name || 'Reviva member'}</T>
-          <View style={styles.line}>
-            <Icon name="map-pin" size={14} color="inkMuted" />
-            <T v="body-sm" color="inkMuted">
-              {p.city}
-            </T>
-            {p.verified ? (
-              <>
-                <Icon name="shield-check" size={14} color="accentText" />
-                <T v="body-sm" color="accentText">
-                  Verified
-                </T>
-              </>
-            ) : null}
-          </View>
+    <View style={styles.wrap}>
+      <View style={styles.top}>
+        <Avatar name={p.name} uri={p.avatarUrl} size={74} />
+        <Stat value={p.questCount} label={p.questCount === 1 ? 'Quest' : 'Quests'} />
+        <Stat value={p.meetupCount} label={p.meetupCount === 1 ? 'Meetup' : 'Meetups'} />
+        <Stat value={streak} label="Streak" />
+      </View>
+
+      <View style={styles.bio}>
+        <View style={styles.nameRow}>
+          <T v="name">{p.name || 'Reviva member'}</T>
+          {p.verified ? <Icon name="shield-check" size={14} color="accentText" label="Verified" /> : null}
         </View>
+        {p.bio ? (
+          <T v="body-sm" style={styles.bioText}>
+            {p.bio}
+          </T>
+        ) : null}
+        <T v="caption" color="inkMuted">
+          {[p.city, p.goal ? `Goal: ${p.goal.title}` : null].filter(Boolean).join(' · ')}
+        </T>
       </View>
-      {p.bio ? <T v="body">{p.bio}</T> : null}
 
-      <View style={styles.row}>
-        {s.days > 0 ? <StreakBadge days={s.days} /> : null}
-        {p.streak.longest ? <Chip tone="soft" icon="trophy">{`Best ${p.streak.longest} days`}</Chip> : null}
-        <Chip tone="lime" icon="check">{`${p.completedQuests.length} quests done`}</Chip>
-      </View>
-      {s.ended ? <T v="body-sm" color="inkMuted">{`Streak ended at ${s.endedAt} days.`}</T> : null}
-
-      {actions}
-
-      {p.goal ? (
-        <Section title="Main goal">
-          <View style={[styles.goal, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}>
-            <Icon name="target" size={20} color="accentText" />
-            <T v="body" style={styles.flex}>
-              {p.goal.title}
-            </T>
-          </View>
-        </Section>
-      ) : null}
+      {actions ? <View style={styles.actions}>{actions}</View> : null}
 
       {p.interests.length ? (
-        <Section title="Into">
-          <View style={styles.row}>
-            {p.interests.map((i) => (
-              <Chip key={i.activity} icon={activityIcon(i.activity)}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlights}>
+          {p.interests.map((i) => (
+            <View key={i.activity} style={styles.highlight} accessible accessibilityLabel={activityLabel(i.activity)}>
+              <View style={[styles.circle, { backgroundColor: c.surfaceSunk, borderColor: c.line }]}>
+                <Icon name={activityIcon(i.activity)} size={26} color="accentText" />
+              </View>
+              <T v="caption" numberOfLines={1} style={styles.highlightText}>
                 {activityLabel(i.activity)}
-              </Chip>
-            ))}
-          </View>
-        </Section>
-      ) : null}
-
-      <Section title="Posts">
-        {p.posts.length ? (
-          <View style={styles.grid}>
-            {p.posts.map((post) => (
-              <Pressable
-                key={post.id}
-                style={styles.cell}
-                onPress={() => router.push(`/post/${post.id}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`${activityLabel(post.activity)} post`}
-              >
-                <Image
-                  source={mediaSource(post.mediaUrl)}
-                  style={[styles.thumb, { backgroundColor: c.surfaceSunk }]}
-                  contentFit="cover"
-                />
-              </Pressable>
-            ))}
-          </View>
-        ) : (
-          <EmptyState icon="camera" title="No posts yet." />
-        )}
-      </Section>
-
-      {p.completedQuests.length ? (
-        <Section title="Completed quests">
-          {p.completedQuests.map((uq) => (
-            <View key={uq.id} style={[styles.doneRow, { borderBottomColor: c.line }]}>
-              <Icon name={activityIcon(uq.quest.activity)} size={18} color="inkMuted" />
-              <T v="body-sm" style={styles.flex}>
-                {uq.quest.title}
               </T>
-              <T v="caption" color="inkMuted">{`+${uq.quest.xp} XP`}</T>
             </View>
           ))}
-        </Section>
+        </ScrollView>
       ) : null}
-    </>
+
+      <View style={[styles.tabs, { borderTopColor: c.line }]} accessibilityRole="tablist">
+        <TabButton icon="grid" label="Posts" active={tab === 'posts'} onPress={() => setTab('posts')} />
+        {isMe ? <TabButton icon="save" label="Saved" active={tab === 'saved'} onPress={() => setTab('saved')} /> : null}
+      </View>
+
+      {grid.length ? (
+        <View style={styles.grid}>
+          {grid.map((post) => (
+            <Pressable
+              key={post.id}
+              style={styles.cell}
+              onPress={() => router.push(`/post/${post.id}`)}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Open post"
+            >
+              <Image
+                source={mediaSource(post.mediaUrl)}
+                style={[styles.thumb, { backgroundColor: c.surfaceSunk }]}
+                contentFit="cover"
+              />
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <EmptyState
+          icon={tab === 'posts' ? 'camera' : 'save'}
+          title={tab === 'posts' ? 'No posts yet.' : 'Nothing saved yet.'}
+          body={tab === 'saved' ? 'Tap the bookmark on a post to keep a quest idea for later.' : undefined}
+        />
+      )}
+    </View>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      <T v="name" style={styles.statValue}>
+        {String(value)}
+      </T>
+      <T v="body-sm">{label}</T>
+    </View>
+  );
+}
+
+function TabButton({
+  icon,
+  label,
+  active,
+  onPress,
+}: {
+  icon: 'grid' | 'save';
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      style={[styles.tab, { borderBottomColor: active ? c.ink : 'transparent' }]}
+    >
+      <Icon name={icon === 'save' && active ? 'save-filled' : icon} size={24} color={active ? 'ink' : 'inkMuted'} />
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  flex: { flex: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: space[1], flexWrap: 'wrap' },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  goal: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[3],
-    padding: space[4],
+  wrap: { gap: space[3] },
+  pad: { padding: space[4] },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], gap: space[2] },
+  stat: { flex: 1, alignItems: 'center' },
+  statValue: { fontSize: 17, lineHeight: 22 },
+  bio: { paddingHorizontal: space[4], gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  bioText: { fontSize: 14, lineHeight: 20 },
+  actions: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[4] },
+  highlights: { gap: space[3], paddingHorizontal: space[4] },
+  highlight: { width: 72, alignItems: 'center', gap: 6 },
+  circle: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.pill,
     borderWidth: 1,
-    borderRadius: radius.lg,
-  },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  cell: { width: '31.5%' },
-  thumb: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.md },
-  doneRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: space[3],
-    paddingVertical: space[3],
-    borderBottomWidth: 1,
+    justifyContent: 'center',
   },
+  highlightText: { maxWidth: 72, textAlign: 'center' },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth * 2, marginTop: space[1] },
+  tab: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1.5 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  cell: { width: '33%', flexGrow: 1, maxWidth: '33.2%' },
+  thumb: { width: '100%', aspectRatio: 1 },
 });

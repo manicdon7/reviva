@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { Field, Notice } from '@/components/Field';
+import { Field, Notice, SwitchRow } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { createPost, getUserQuest } from '@/lib/api';
-import { FEELINGS } from '@/lib/activities';
+import { createPost, getThisWeek, getUserQuest } from '@/lib/api';
+import { activityIcon, FEELINGS } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
 import { notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
@@ -23,6 +23,8 @@ export default function NewPost() {
   const router = useRouter();
   const { c } = useTheme();
   const [uq, setUq] = useState<UserQuest | null>(null);
+  // Opened from the Post proof tab without a quest: choose one of this week's open quests.
+  const [choices, setChoices] = useState<UserQuest[] | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [feeling, setFeeling] = useState<string | null>(null);
@@ -32,10 +34,19 @@ export default function NewPost() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (uqId)
+    if (uqId) {
       getUserQuest(uqId)
         .then(setUq)
         .catch((e) => setError(errorText(e)));
+      return;
+    }
+    getThisWeek()
+      .then((week) => {
+        const open = week.filter((q) => q.status !== 'completed');
+        setChoices(open);
+        setUq(open.find((q) => q.status === 'active') ?? open[0] ?? null);
+      })
+      .catch((e) => setError(errorText(e)));
   }, [uqId]);
 
   const pick = async (source: 'camera' | 'library') => {
@@ -88,9 +99,32 @@ export default function NewPost() {
           Post proof
         </Button>
       }
+      header={<Header title="Post proof" back />}
     >
-      <Header title="Post proof" back />
-      {uq ? <T v="title">{uq.quest.title}</T> : null}
+      {choices ? (
+        <Section title="Which quest?">
+          {choices.length === 0 ? (
+            <T v="body-sm" color="inkMuted">
+              Every quest this week is done. Add your own from Today to keep going.
+            </T>
+          ) : (
+            <View style={styles.row}>
+              {choices.map((q) => (
+                <Chip
+                  key={q.id}
+                  icon={activityIcon(q.quest.activity)}
+                  selected={uq?.id === q.id}
+                  onPress={() => setUq(q)}
+                >
+                  {q.quest.title}
+                </Chip>
+              ))}
+            </View>
+          )}
+        </Section>
+      ) : uq ? (
+        <T v="display-md">{uq.quest.title}</T>
+      ) : null}
 
       {photo ? (
         <View style={styles.previewWrap}>
@@ -140,20 +174,18 @@ export default function NewPost() {
       </Section>
 
       <Section title="Who can see it">
-        <View style={styles.row}>
-          <Chip selected={visibility === 'public'} onPress={() => setVisibility('public')}>
-            Everyone
-          </Chip>
-          <Chip selected={visibility === 'private'} onPress={() => setVisibility('private')}>
-            Only me
-          </Chip>
-          <Chip icon="map-pin" selected={shareArea} onPress={() => setShareArea(!shareArea)}>
-            Show in Nearby
-          </Chip>
-        </View>
-        <T v="caption" color="inkMuted">
-          Nearby uses your area, rounded to about 1 km.
-        </T>
+        <SwitchRow
+          label="Only me"
+          hint="Keep this post off the feed. It still counts for your quest and streak."
+          value={visibility === 'private'}
+          onValueChange={(v) => setVisibility(v ? 'private' : 'public')}
+        />
+        <SwitchRow
+          label="Show to nearby people"
+          hint="Uses your area, rounded to about 1 km."
+          value={shareArea}
+          onValueChange={setShareArea}
+        />
       </Section>
 
       {error ? <Notice tone="danger">{error}</Notice> : null}

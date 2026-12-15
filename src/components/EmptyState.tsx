@@ -27,12 +27,13 @@ export function EmptyState({
           {body}
         </T>
       ) : null}
-      {action}
+      {action ? <View style={styles.action}>{action}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: space[2], paddingVertical: space[7] },
+  wrap: { alignItems: 'center', gap: space[2], paddingVertical: space[7], paddingHorizontal: space[5] },
+  action: { marginTop: space[2] },
   center: { textAlign: 'center' },
 });

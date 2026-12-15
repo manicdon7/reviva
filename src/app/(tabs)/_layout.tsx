@@ -2,11 +2,13 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { TabBar, type TabItem } from '@/components/TabBar';
 
+// Five icons, no labels: Home, Explore, Post proof (Today's quests), Meetups, Profile.
 const ITEMS: TabItem[] = [
-  { id: 'index', label: 'Today', icon: 'target' },
-  { id: 'feed', label: 'Feed', icon: 'compass' },
-  { id: 'meetups', label: 'Meetups', icon: 'map-pin' },
-  { id: 'you', label: 'You', icon: 'user' },
+  { id: 'index', label: 'Home', icon: 'house', activeIcon: 'house-filled' },
+  { id: 'explore', label: 'Explore', icon: 'search', activeIcon: 'search' },
+  { id: 'today', label: 'Post proof', icon: 'plus-box', activeIcon: 'plus-box-filled' },
+  { id: 'meetups', label: 'Meetups', icon: 'map-pin', activeIcon: 'map-pin-filled' },
+  { id: 'you', label: 'Profile', icon: 'user', activeIcon: 'user-filled' },
 ];
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
@@ -28,10 +30,11 @@ function RevivaTabBar({ state, navigateToTab }: TabBarProps) {
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <RevivaTabBar {...props} />}>
-      <Tabs.Screen name="index" options={{ title: 'Today' }} />
-      <Tabs.Screen name="feed" options={{ title: 'Feed' }} />
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
+      <Tabs.Screen name="today" options={{ title: 'Post proof' }} />
       <Tabs.Screen name="meetups" options={{ title: 'Meetups' }} />
-      <Tabs.Screen name="you" options={{ title: 'You' }} />
+      <Tabs.Screen name="you" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }

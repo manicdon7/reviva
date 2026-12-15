@@ -80,6 +80,7 @@ export type PostDoc = {
 };
 
 export type ReactionDoc = { _id: ObjectId; postId: ObjectId; userId: ObjectId; type: ReactionType; createdAt: Date };
+export type SaveDoc = { _id: ObjectId; userId: ObjectId; postId: ObjectId; createdAt: Date };
 export type CommentDoc = { _id: ObjectId; postId: ObjectId; userId: ObjectId; body: string; createdAt: Date };
 
 export type ConversationDoc = {
@@ -138,7 +139,7 @@ export type PushTokenDoc = { _id: ObjectId; userId: ObjectId; token: string; upd
 
 export type Collections = ReturnType<typeof collections>;
 
-function collections(db: Db) {
+export function collections(db: Db) {
   return {
     users: db.collection<UserDoc>('users'),
     goals: db.collection<GoalDoc>('goals'),
@@ -147,6 +148,7 @@ function collections(db: Db) {
     posts: db.collection<PostDoc>('posts'),
     reactions: db.collection<ReactionDoc>('reactions'),
     comments: db.collection<CommentDoc>('comments'),
+    saves: db.collection<SaveDoc>('saves'),
     conversations: db.collection<ConversationDoc>('conversations'),
     messages: db.collection<MessageDoc>('messages'),
     meetups: db.collection<MeetupDoc>('meetups'),
@@ -192,6 +194,10 @@ export async function ensureIndexes(d: Collections) {
     d.posts.createIndex({ mediaId: 1 }),
     d.reactions.createIndex({ postId: 1, userId: 1, type: 1 }, { unique: true }),
     d.comments.createIndex({ postId: 1, createdAt: 1 }),
+    d.saves.createIndex({ userId: 1, postId: 1 }, { unique: true }),
+    d.saves.createIndex({ userId: 1, createdAt: -1 }),
+    d.saves.createIndex({ postId: 1 }),
+    d.reactions.createIndex({ postId: 1, type: 1, createdAt: -1 }),
     d.conversations.createIndex({ pairKey: 1 }, { unique: true }),
     d.conversations.createIndex({ participants: 1, lastMessageAt: -1 }),
     d.messages.createIndex({ conversationId: 1, sentAt: -1 }),

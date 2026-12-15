@@ -1,26 +1,19 @@
 import { StyleSheet, View } from 'react-native';
-import { radius, space, useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 import { Icon } from './Icon';
 import { T } from './Text';
 
-/** Current run of days with a completed quest. Once per screen. */
-export function StreakBadge({ days, label }: { days: number; label?: string }) {
+/** "7 day streak": a grey pill with a green flame. */
+export function StreakBadge({ days }: { days: number }) {
   const { c } = useTheme();
   return (
     <View
-      style={[styles.badge, { backgroundColor: c.hot }]}
+      style={[styles.badge, { backgroundColor: c.surfaceSunk }]}
       accessibilityRole="text"
-      accessibilityLabel={`${days} day streak${label ? `, ${label}` : ''}`}
+      accessibilityLabel={`${days} day streak`}
     >
-      <Icon name="flame" size={16} color="onHot" />
-      <T v="label" color="onHot">
-        {days === 1 ? '1 day' : `${days} days`}
-      </T>
-      {label ? (
-        <T v="label" color="onHot" style={styles.extra}>
-          {label}
-        </T>
-      ) : null}
+      <Icon name="flame" size={16} color="accentText" />
+      <T v="label">{`${days} day streak`}</T>
     </View>
   );
 }
@@ -30,10 +23,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: space[1],
+    gap: 4,
     minHeight: 28,
-    paddingHorizontal: space[3],
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
   },
-  extra: { fontWeight: '500', marginLeft: space[1] },
 });

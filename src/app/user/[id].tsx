@@ -1,6 +1,6 @@
+import type { PublicProfile } from '@shared/api';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Field';
 import { ProfileView } from '@/components/ProfileView';
@@ -9,8 +9,6 @@ import { Header, IconButton, Screen } from '@/components/Screen';
 import { startConversation } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { errorText } from '@/lib/format';
-import type { PublicProfile } from '@shared/api';
-import { space } from '@/theme';
 
 export default function UserProfile() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,8 +25,7 @@ export default function UserProfile() {
   const chat = async () => {
     setBusy(true);
     try {
-      const conv = await startConversation(id);
-      router.push(`/chats/${conv}`);
+      router.push(`/chats/${await startConversation(id)}`);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -37,33 +34,38 @@ export default function UserProfile() {
   };
 
   return (
-    <Screen>
-      <Header
-        title=""
-        back
-        right={
-          <IconButton
-            icon="flag"
-            label="Report or block"
-            onPress={() => setSafety({ type: 'user', id, userId: id, userName: name || 'this person' })}
-          />
-        }
-      />
+    <Screen
+      padded={false}
+      header={
+        <Header
+          title={name}
+          back
+          right={
+            <IconButton
+              icon="more"
+              label="Report or block"
+              onPress={() => setSafety({ type: 'user', id, userId: id, userName: name || 'this person' })}
+            />
+          }
+        />
+      }
+    >
       <ProfileView
         userId={id}
         onLoaded={onLoaded}
         actions={
-          <View style={styles.actions}>
-            <Button block icon="message-circle" onPress={chat} loading={busy}>
+          <>
+            <Button size="sm" style={{ flex: 1 }} onPress={chat} loading={busy}>
               {"I'm into this too"}
             </Button>
-            {error ? <Notice tone="danger">{error}</Notice> : null}
-          </View>
+            <Button variant="secondary" size="sm" style={{ flex: 1 }} onPress={chat} disabled={busy}>
+              Message
+            </Button>
+          </>
         }
       />
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       <SafetySheet target={safety} onClose={() => setSafety(null)} onBlocked={() => router.back()} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({ actions: { gap: space[2] } });
