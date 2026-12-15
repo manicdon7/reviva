@@ -1,5 +1,11 @@
 import { MongoServerError, ObjectId } from 'mongodb';
-import type { QuestProgress, QuestType, SkillLevel, UserQuest } from '../../../shared/api.js';
+import {
+  activityLabel,
+  type QuestProgress,
+  type QuestType,
+  type SkillLevel,
+  type UserQuest,
+} from '../../../shared/api.js';
 import type { Collections, QuestDoc, UserQuestDoc } from '../db.js';
 import { notFound } from '../lib/errors.js';
 import { toUserQuest } from '../lib/mappers.js';
@@ -10,6 +16,46 @@ const MAX_DIFFICULTY: Record<SkillLevel, number> = { beginner: 2, intermediate: 
 
 const isDuplicateKey = (e: unknown) => e instanceof MongoServerError && e.code === 11000;
 const pick = <T>(items: T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
+
+/**
+ * People can follow any activity, so activities without hand-written quests get two templates
+ * (a daily and a weekly). Safe to call repeatedly.
+ */
+export async function ensureGenericQuests(db: Collections, activities: string[], now: Date) {
+  const unique = [...new Set(activities)];
+  if (unique.length === 0) return;
+  const covered = new Set(await db.quests.distinct('activity', { authorId: null, activity: { $in: unique } }));
+  for (const name of unique.filter((a) => !covered.has(a))) {
+    const label = activityLabel(name);
+    const templates: [string, QuestType, number, number, string][] = [
+      [`Practise ${label} for 15 minutes`, 'daily', 1, 15, 'Any pace. Show up and do it.'],
+      [`Do ${label} 3 times this week`, 'weekly', 3, 40, 'Three separate sessions. Post proof after each one.'],
+    ];
+    await db.quests.bulkWrite(
+      templates.map(([title, type, targetCount, xp, description]) => ({
+        updateOne: {
+          filter: { title, authorId: null, activity: name },
+          update: {
+            $setOnInsert: {
+              _id: new ObjectId(),
+              title,
+              activity: name,
+              type,
+              difficulty: 1 as const,
+              description,
+              targetCount,
+              xp,
+              authorId: null,
+              generated: true,
+              createdAt: now,
+            },
+          },
+          upsert: true,
+        },
+      })),
+    );
+  }
+}
 
 /** This week's quests (skipped ones left out), oldest first. */
 export async function listWeek(db: Collections, userId: ObjectId, now: Date): Promise<UserQuest[]> {
@@ -48,6 +94,7 @@ export async function assignWeek(db: Collections, userId: ObjectId, now: Date): 
   const level = new Map(user.interests.map((i) => [i.activity, i.skillLevel]));
   const goalActivity = goal?.category ?? null;
   const usedQuestIds = thisWeek.map((uq) => uq.questId);
+  await ensureGenericQuests(db, [...level.keys(), ...(goalActivity ? [goalActivity] : [])], now);
 
   for (const type of TYPES) {
     const covered = thisWeek.some(

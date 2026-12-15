@@ -8,11 +8,13 @@ import { Header, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { myConversations } from '@/lib/api';
 import { errorText, timeAgo } from '@/lib/format';
+import { useUnread } from '@/lib/unread';
 import type { Conversation } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
 
 export default function Chats() {
   const router = useRouter();
+  const { refresh: refreshUnread } = useUnread();
   const { c } = useTheme();
   const [items, setItems] = useState<Conversation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,9 +22,12 @@ export default function Chats() {
   useFocusEffect(
     useCallback(() => {
       myConversations()
-        .then(setItems)
+        .then((list) => {
+          setItems(list);
+          refreshUnread();
+        })
         .catch((e) => setError(errorText(e)));
-    }, []),
+    }, [refreshUnread]),
   );
 
   return (

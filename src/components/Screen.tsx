@@ -82,9 +82,13 @@ export function Header({ title, back, right }: { title: string; back?: boolean; 
           <Icon name="chevron-left" size={28} />
         </Pressable>
       ) : null}
-      <T v={back ? 'display-md' : 'display-lg'} style={styles.flex} accessibilityRole="header">
-        {title}
-      </T>
+      {title ? (
+        <T v={back ? 'display-md' : 'display-lg'} style={styles.flex} accessibilityRole="header">
+          {title}
+        </T>
+      ) : (
+        <View style={styles.flex} />
+      )}
       {right}
     </View>
   );

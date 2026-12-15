@@ -1,19 +1,22 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { addCustomQuest } from '@/lib/api';
-import { ACTIVITIES, ACTIVITY_ICON, ACTIVITY_LABEL, type Activity } from '@/lib/activities';
+import type { Activity } from '@/lib/activities';
+import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
 import { space } from '@/theme';
 
 export default function NewQuest() {
   const router = useRouter();
+  const { me } = useAuth();
   const [title, setTitle] = useState('');
-  const [activity, setActivity] = useState<Activity>('running');
+  const [activity, setActivity] = useState<Activity>(me?.goal?.category ?? me?.interests[0]?.activity ?? 'running');
   const [target, setTarget] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,13 +56,7 @@ export default function NewQuest() {
         error={error}
       />
       <Section title="Activity">
-        <View style={styles.row}>
-          {ACTIVITIES.map((a) => (
-            <Chip key={a} icon={ACTIVITY_ICON[a]} selected={activity === a} onPress={() => setActivity(a)}>
-              {ACTIVITY_LABEL[a]}
-            </Chip>
-          ))}
-        </View>
+        <ActivityPicker selected={[activity]} onToggle={setActivity} />
       </Section>
       <Section title="Sessions this week">
         <View style={styles.row}>

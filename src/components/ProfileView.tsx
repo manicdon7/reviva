@@ -4,7 +4,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { PublicProfile } from '@shared/api';
 import { getProfile } from '@/lib/api';
-import { ACTIVITY_ICON, ACTIVITY_LABEL } from '@/lib/activities';
+import { activityIcon, activityLabel } from '@/lib/activities';
 import { errorText, liveStreak } from '@/lib/format';
 import { mediaSource } from '@/lib/http';
 import { radius, space, useTheme } from '@/theme';
@@ -101,8 +101,8 @@ export function ProfileView({
         <Section title="Into">
           <View style={styles.row}>
             {p.interests.map((i) => (
-              <Chip key={i.activity} icon={ACTIVITY_ICON[i.activity]}>
-                {ACTIVITY_LABEL[i.activity]}
+              <Chip key={i.activity} icon={activityIcon(i.activity)}>
+                {activityLabel(i.activity)}
               </Chip>
             ))}
           </View>
@@ -118,7 +118,7 @@ export function ProfileView({
                 style={styles.cell}
                 onPress={() => router.push(`/post/${post.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`${ACTIVITY_LABEL[post.activity]} post`}
+                accessibilityLabel={`${activityLabel(post.activity)} post`}
               >
                 <Image
                   source={mediaSource(post.mediaUrl)}
@@ -137,7 +137,7 @@ export function ProfileView({
         <Section title="Completed quests">
           {p.completedQuests.map((uq) => (
             <View key={uq.id} style={[styles.doneRow, { borderBottomColor: c.line }]}>
-              <Icon name={ACTIVITY_ICON[uq.quest.activity]} size={18} color="inkMuted" />
+              <Icon name={activityIcon(uq.quest.activity)} size={18} color="inkMuted" />
               <T v="body-sm" style={styles.flex}>
                 {uq.quest.title}
               </T>

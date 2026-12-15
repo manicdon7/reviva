@@ -16,6 +16,7 @@ import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { onNotificationTap, setUpNotifications } from '@/lib/notifications';
 import { isConfigured } from '@/lib/config';
+import { UnreadProvider } from '@/lib/unread';
 import { space, ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -62,7 +63,7 @@ function Navigator() {
   if (!ready) return null;
 
   return (
-    <>
+    <UnreadProvider enabled={signedIn && onboarded}>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
         <Stack.Protected guard={!signedIn}>
@@ -85,7 +86,7 @@ function Navigator() {
           <Stack.Screen name="settings" />
         </Stack.Protected>
       </Stack>
-    </>
+    </UnreadProvider>
   );
 }
 

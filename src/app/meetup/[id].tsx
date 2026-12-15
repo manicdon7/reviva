@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -10,8 +10,9 @@ import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
 import { Header, IconButton, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { cancelMeetup, getMeetup, joinMeetup, leaveMeetup, startConversation } from '@/lib/api';
-import { ACTIVITY_ICON, ACTIVITY_LABEL } from '@/lib/activities';
+import { activityIcon, activityLabel } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { errorText, meetupFull } from '@/lib/format';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
 import type { MeetupDetail as Meetup } from '@shared/api';
@@ -72,22 +73,21 @@ export default function MeetupScreen() {
       message: `I'm going to a Reviva meetup: ${m.title}, ${meetupFull(m.startsAt)}, at ${m.placeName}. Host: ${m.host.name || 'Reviva member'}.`,
     });
 
-  const cancel = () =>
-    Alert.alert('Cancel this meetup?', 'Everyone who joined sees that it is cancelled.', [
-      { text: 'Keep it', style: 'cancel' },
-      {
-        text: 'Cancel meetup',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await cancelMeetup(m.id);
-            load();
-          } catch (e) {
-            setError(errorText(e));
-          }
-        },
-      },
-    ]);
+  const cancel = async () => {
+    const yes = await confirm({
+      title: 'Cancel this meetup?',
+      message: 'Everyone who joined sees that it is cancelled.',
+      confirmLabel: 'Cancel meetup',
+      destructive: true,
+    });
+    if (!yes) return;
+    try {
+      await cancelMeetup(m.id);
+      load();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   return (
     <Screen
@@ -135,8 +135,8 @@ export default function MeetupScreen() {
         }
       />
       <View style={styles.titleBlock}>
-        <Chip tone="soft" icon={ACTIVITY_ICON[m.activity]}>
-          {ACTIVITY_LABEL[m.activity]}
+        <Chip tone="soft" icon={activityIcon(m.activity)}>
+          {activityLabel(m.activity)}
         </Chip>
         <T v="display-lg" accessibilityRole="header">
           {m.title}

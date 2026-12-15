@@ -11,6 +11,7 @@ import { getConversation, getMessages, markRead, sendMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { errorText, timeAgo } from '@/lib/format';
 import { useServerEvents } from '@/lib/realtime';
+import { useUnread } from '@/lib/unread';
 import type { Message, ServerEvent } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
 
@@ -19,6 +20,7 @@ export default function Thread() {
   const me = useMe();
   const router = useRouter();
   const { c } = useTheme();
+  const { refresh: refreshUnread } = useUnread();
   const [peer, setPeer] = useState<{ id: string; name: string } | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
@@ -34,8 +36,10 @@ export default function Thread() {
     getMessages(id)
       .then(setMessages)
       .catch((e) => setError(errorText(e)));
-    markRead(id).catch(() => {});
-  }, [id]);
+    markRead(id)
+      .then(refreshUnread)
+      .catch(() => {});
+  }, [id, refreshUnread]);
 
   const append = useCallback((m: Message) => {
     setMessages((ms) => (ms.some((x) => x.id === m.id) ? ms : [...ms, m]));
@@ -47,9 +51,11 @@ export default function Thread() {
       (e: ServerEvent) => {
         if (e.type !== 'message' || e.message.conversationId !== id) return;
         append(e.message);
-        markRead(id).catch(() => {});
+        markRead(id)
+          .then(refreshUnread)
+          .catch(() => {});
       },
-      [id, append],
+      [id, append, refreshUnread],
     ),
   );
 

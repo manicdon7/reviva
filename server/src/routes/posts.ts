@@ -183,7 +183,11 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     const id = oid(req.params.id, 'This post');
     const post = await db.posts.findOneAndDelete({ _id: id, userId: req.userId });
     if (!post) throw notFound('This post');
-    await Promise.all([db.reactions.deleteMany({ postId: id }), db.comments.deleteMany({ postId: id })]);
+    await Promise.all([
+      db.reactions.deleteMany({ postId: id }),
+      db.comments.deleteMany({ postId: id }),
+      db.media.delete(post.mediaId).catch(() => {}), // the photo goes too, so no file is left behind
+    ]);
     return reply.status(204).send();
   });
 

@@ -1,16 +1,18 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { ActivityFilter } from '@/components/ActivityFilter';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { PostCard } from '@/components/PostCard';
 import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
-import { Header, IconButton } from '@/components/Screen';
+import { MessagesButton } from '@/components/MessagesButton';
+import { Header } from '@/components/Screen';
 import { getFeed, setReaction } from '@/lib/api';
-import { ACTIVITIES, ACTIVITY_LABEL, REACTIONS, type Activity, type ReactionType } from '@/lib/activities';
+import { activityLabel, REACTIONS, type Activity, type ReactionType } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
 import { errorText, timeAgo } from '@/lib/format';
 import { getCoords } from '@/lib/location';
@@ -80,10 +82,7 @@ export default function Feed() {
 
   const header = (
     <View style={styles.headerBlock}>
-      <Header
-        title="Feed"
-        right={<IconButton icon="message-circle" label="Messages" onPress={() => router.push('/chats')} />}
-      />
+      <Header title="Feed" right={<MessagesButton />} />
       <View style={styles.row}>
         <Chip selected={tab === 'for-you'} onPress={() => setTab('for-you')}>
           For you
@@ -92,16 +91,7 @@ export default function Feed() {
           Nearby
         </Chip>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Chip selected={!activity} onPress={() => setActivity(null)}>
-          All
-        </Chip>
-        {ACTIVITIES.map((a) => (
-          <Chip key={a} selected={activity === a} onPress={() => setActivity(activity === a ? null : a)}>
-            {ACTIVITY_LABEL[a]}
-          </Chip>
-        ))}
-      </ScrollView>
+      <ActivityFilter value={activity} onChange={setActivity} />
       {error ? <Notice tone="danger">{error}</Notice> : null}
     </View>
   );
@@ -155,14 +145,14 @@ export default function Feed() {
               author={p.author.name || 'Reviva member'}
               avatarUri={p.author.avatarUrl}
               quest={[
-                p.questTitle ?? ACTIVITY_LABEL[p.activity],
+                p.questTitle ?? activityLabel(p.activity),
                 p.distanceKm != null ? `${p.distanceKm} km away` : null,
                 timeAgo(p.createdAt),
               ]
                 .filter(Boolean)
                 .join(' · ')}
               mediaUrl={p.mediaUrl}
-              mediaAlt={`Proof photo from ${p.author.name}: ${p.questTitle ?? ACTIVITY_LABEL[p.activity]}`}
+              mediaAlt={`Proof photo from ${p.author.name}: ${p.questTitle ?? activityLabel(p.activity)}`}
               caption={p.caption}
               feeling={p.feelingTag}
               reactions={REACTIONS.map((r) => ({

@@ -1,19 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { QuestCard } from '@/components/QuestCard';
-import { Header, IconButton, Screen, Section } from '@/components/Screen';
-import { StreakBadge } from '@/components/StreakBadge';
-import { T } from '@/components/Text';
+import { HeroCard } from '@/components/HeroCard';
+import { MessagesButton } from '@/components/MessagesButton';
+import { Header, Screen, Section } from '@/components/Screen';
 import { acceptQuest, getThisWeek } from '@/lib/api';
-import { ACTIVITY_ICON, ACTIVITY_LABEL } from '@/lib/activities';
+import { activityIcon, activityLabel } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { errorText, liveStreak } from '@/lib/format';
 import type { UserQuest } from '@shared/api';
-import { space } from '@/theme';
 
 export default function Today() {
   const { me, refreshMe } = useAuth();
@@ -22,19 +20,32 @@ export default function Today() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [q] = await Promise.all([getThisWeek(), refreshMe()]); // refreshMe keeps the streak current
-      setQuests(q);
-      setError(null);
-    } catch (e) {
-      setError(errorText(e));
-    }
+  // One request at a time, so loading on mount and on focus never doubles up.
+  const inflight = useRef<Promise<void> | null>(null);
+  const load = useCallback(() => {
+    inflight.current ??= (async () => {
+      try {
+        const [q] = await Promise.all([getThisWeek(), refreshMe()]); // refreshMe keeps the streak current
+        setQuests(q);
+        setError(null);
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        inflight.current = null;
+      }
+    })();
+    return inflight.current;
   }, [refreshMe]);
+
+  // Right after sign-in or onboarding this tab mounts before the router reports it as focused,
+  // so a focus listener alone misses the first load. Load on mount too.
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      void load();
     }, [load]),
   );
 
@@ -62,19 +73,16 @@ export default function Today() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={refresh}>
-      <Header
-        title="This week"
-        right={<IconButton icon="message-circle" label="Messages" onPress={() => router.push('/chats')} />}
-      />
+      <Header title="This week" right={<MessagesButton />} />
 
-      <View style={styles.status}>
-        {s.days > 0 ? <StreakBadge days={s.days} /> : null}
-        {s.ended ? <T v="body-sm" color="inkMuted">{`Streak ended at ${s.endedAt} days. Start again today.`}</T> : null}
-        {goal ? <T v="body-sm" color="inkMuted">{`Goal: ${goal.title}`}</T> : null}
-        {quests && quests.length ? (
-          <T v="caption" color="inkMuted">{`${done} of ${quests.length} quests done`}</T>
-        ) : null}
-      </View>
+      <HeroCard
+        name={me?.name ?? ''}
+        goal={goal?.title ?? null}
+        streakDays={s.days}
+        streakEnded={s.ended ? s.endedAt : undefined}
+        done={done}
+        total={(quests ?? []).length}
+      />
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
 
@@ -114,9 +122,9 @@ function QuestItem({ uq, onAccept, onPress }: { uq: UserQuest; onAccept?: () => 
   return (
     <QuestCard
       title={q.title}
-      activity={ACTIVITY_LABEL[q.activity]}
+      activity={activityLabel(q.activity)}
       type={q.type}
-      icon={ACTIVITY_ICON[q.activity]}
+      icon={activityIcon(q.activity)}
       xp={q.xp}
       progress={uq.status === 'offered' ? undefined : uq.progress / q.targetCount}
       progressLabel={`${uq.progress} of ${q.targetCount} done`}
@@ -136,7 +144,3 @@ function QuestItem({ uq, onAccept, onPress }: { uq: UserQuest; onAccept?: () => 
     />
   );
 }
-
-const styles = StyleSheet.create({
-  status: { gap: space[2] },
-});

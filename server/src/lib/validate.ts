@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
+import { normaliseActivity } from '../../../shared/api.js';
 import { badRequest, notFound } from './errors.js';
 
 /** Parses input against a schema; the first problem becomes a 400 with a readable message. */
@@ -24,6 +25,17 @@ export const coords = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-export const activity = z.enum(['swimming', 'badminton', 'cycling', 'running', 'drawing', 'gym']);
+/** Any activity a person writes, normalised ("  Rock   Climbing " becomes "rock climbing"). */
+export const activity = z
+  .string()
+  .max(80)
+  .transform((value, ctx) => {
+    const name = normaliseActivity(value);
+    if (!name) {
+      ctx.addIssue({ code: 'custom', message: 'Use 2 to 30 letters, numbers or spaces.' });
+      return z.NEVER;
+    }
+    return name;
+  });
 
 export const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);

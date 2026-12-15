@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { createMeetup, suggestVenues } from '@/lib/api';
-import { ACTIVITIES, ACTIVITY_ICON, ACTIVITY_LABEL, type Activity } from '@/lib/activities';
+import { activityLabel, type Activity } from '@/lib/activities';
+import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
 import { CHENNAI, getCoords, type Coords } from '@/lib/location';
 import { scheduleMeetupReminder } from '@/lib/notifications';
@@ -42,7 +44,8 @@ function hourLabel(h: number) {
 
 export default function NewMeetup() {
   const router = useRouter();
-  const [activity, setActivity] = useState<Activity>('badminton');
+  const { me } = useAuth();
+  const [activity, setActivity] = useState<Activity>(me?.goal?.category ?? me?.interests[0]?.activity ?? 'badminton');
   const [title, setTitle] = useState('');
   const [coords, setCoords] = useState<Coords>(CHENNAI);
   const [venues, setVenues] = useState<Venue[]>([]);
@@ -111,21 +114,13 @@ export default function NewMeetup() {
       <Header title="Host a meetup" back />
 
       <Section title="Activity">
-        <View style={styles.row}>
-          {ACTIVITIES.map((a) => (
-            <Chip
-              key={a}
-              icon={ACTIVITY_ICON[a]}
-              selected={activity === a}
-              onPress={() => {
-                setActivity(a);
-                setVenue(null);
-              }}
-            >
-              {ACTIVITY_LABEL[a]}
-            </Chip>
-          ))}
-        </View>
+        <ActivityPicker
+          selected={[activity]}
+          onToggle={(a) => {
+            setActivity(a);
+            setVenue(null);
+          }}
+        />
       </Section>
 
       <Field
@@ -140,6 +135,12 @@ export default function NewMeetup() {
         <T v="body-sm" color="inkMuted">
           Meetups happen in public places only. Never use a home address.
         </T>
+        {venues.length === 0 ? (
+          <T
+            v="body-sm"
+            color="inkMuted"
+          >{`No suggested places for ${activityLabel(activity)} yet. Type a public place below.`}</T>
+        ) : null}
         <View style={styles.row}>
           {venues.map((v) => (
             <Chip

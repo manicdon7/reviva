@@ -1,13 +1,15 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { ActivitiesEditor, GoalEditor } from '@/components/ProfileEditors';
 import { Field, Notice } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { myBlocks, unblock, updateMe } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import { compressAndUpload, pickPhoto } from '@/lib/media';
 import type { BlockedUser } from '@shared/api';
@@ -96,6 +98,9 @@ export default function Settings() {
         </Button>
       </Section>
 
+      <ActivitiesEditor />
+      <GoalEditor />
+
       <Section title="Blocked people">
         {blocks.length === 0 ? (
           <T v="body-sm" color="inkMuted">
@@ -127,12 +132,9 @@ export default function Settings() {
         <Button
           variant="outline"
           icon="log-out"
-          onPress={() =>
-            Alert.alert('Sign out?', undefined, [
-              { text: 'Cancel', style: 'cancel' },
-              { text: 'Sign out', onPress: signOut },
-            ])
-          }
+          onPress={async () => {
+            if (await confirm({ title: 'Sign out?', confirmLabel: 'Sign out' })) await signOut();
+          }}
         >
           Sign out
         </Button>

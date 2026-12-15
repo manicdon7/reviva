@@ -18,6 +18,7 @@ const schema = z
       .optional()
       .or(z.literal('')),
     EXPO_ACCESS_TOKEN: z.string().optional(),
+    CORS_ORIGINS: z.string().optional(),
   })
   .transform((env) => {
     const twilio =
@@ -38,6 +39,11 @@ const schema = z
       twilio,
       devOtpCode: env.DEV_OTP_CODE || null,
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
+      // Web origins allowed to call the API, comma separated. The mobile app does not need this.
+      corsOrigins: (env.CORS_ORIGINS ?? '')
+        .split(',')
+        .map((o) => o.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
     };
   });
 

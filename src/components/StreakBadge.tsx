@@ -8,16 +8,16 @@ export function StreakBadge({ days, label }: { days: number; label?: string }) {
   const { c } = useTheme();
   return (
     <View
-      style={[styles.badge, { backgroundColor: c.brand }]}
+      style={[styles.badge, { backgroundColor: c.hot }]}
       accessibilityRole="text"
       accessibilityLabel={`${days} day streak${label ? `, ${label}` : ''}`}
     >
-      <Icon name="flame" size={16} color="onBrand" />
-      <T v="label" color="onBrand">
+      <Icon name="flame" size={16} color="onHot" />
+      <T v="label" color="onHot">
         {days === 1 ? '1 day' : `${days} days`}
       </T>
       {label ? (
-        <T v="label" color="onBrand" style={styles.extra}>
+        <T v="label" color="onHot" style={styles.extra}>
           {label}
         </T>
       ) : null}

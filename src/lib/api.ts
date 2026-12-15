@@ -1,6 +1,9 @@
 // Every call the screens make to the Reviva API. Screens never build URLs themselves.
 import type {
   Activity,
+  ActivityInfo,
+  UpdateGoalRequest,
+  UpdateInterestsRequest,
   BlockedUser,
   Comment,
   Conversation,
@@ -22,6 +25,7 @@ import type {
   Venue,
   VerifyResponse,
 } from '@shared/api';
+import { Platform } from 'react-native';
 import { request, setTokens } from './http';
 
 // --- Auth -------------------------------------------------------------------
@@ -44,6 +48,9 @@ export async function signOut(refreshToken: string | null) {
 export const getMe = () => request<Me>('/me');
 export const updateMe = (patch: UpdateMeRequest) => request<Me>('/me', { method: 'PATCH', body: patch });
 export const completeOnboarding = (body: OnboardingRequest) => request<Me>('/me/onboarding', { body });
+export const updateInterests = (body: UpdateInterestsRequest) => request<Me>('/me/interests', { method: 'PUT', body });
+export const updateGoal = (body: UpdateGoalRequest) => request<Me>('/me/goal', { method: 'PUT', body });
+export const getActivities = () => request<ActivityInfo[]>('/activities');
 export const setMyLocation = (c: Coords) => request<void>('/me/location', { method: 'PUT', body: c });
 export const savePushToken = (token: string) => request<void>('/me/push-tokens', { body: { token } });
 
@@ -58,10 +65,15 @@ export const addCustomQuest = (title: string, activity: Activity, targetCount: n
 
 // --- Media and posts --------------------------------------------------------
 
-export function uploadPhoto(localUri: string) {
+export async function uploadPhoto(localUri: string) {
   const form = new FormData();
-  // React Native's FormData takes a file descriptor object rather than a Blob.
-  form.append('file', { uri: localUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  if (Platform.OS === 'web') {
+    // Browsers need a real Blob.
+    form.append('file', await (await fetch(localUri)).blob(), 'photo.jpg');
+  } else {
+    // React Native's FormData takes a file descriptor object rather than a Blob.
+    form.append('file', { uri: localUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  }
   return request<{ id: string }>('/media', { form });
 }
 
@@ -71,6 +83,7 @@ export const getFeed = (opts: { activity?: Activity | null; nearby?: boolean; be
     query: { activity: opts.activity, nearby: opts.nearby ? 'true' : undefined, before: opts.before },
   });
 export const getPost = (id: string) => request<FeedPost>(`/posts/${id}`);
+export const deletePost = (id: string) => request<void>(`/posts/${id}`, { method: 'DELETE' });
 export const setReaction = (postId: string, type: ReactionType, on: boolean) =>
   request<void>(`/posts/${postId}/reactions/${type}`, { method: on ? 'PUT' : 'DELETE' });
 export const getComments = (postId: string) => request<Comment[]>(`/posts/${postId}/comments`);

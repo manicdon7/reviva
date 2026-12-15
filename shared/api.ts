@@ -1,8 +1,51 @@
 // The Reviva HTTP contract, shared by the app (src/) and the API (server/).
-// Types plus one constant list; no imports, so both sides can include it freely.
+// Types plus a few small pure helpers; no imports, so both sides can include it freely.
 
-export const ACTIVITIES = ['swimming', 'badminton', 'cycling', 'running', 'drawing', 'gym'] as const;
-export type Activity = (typeof ACTIVITIES)[number];
+/**
+ * An activity is whatever a person writes: "swimming", "rock climbing", "bharatanatyam".
+ * Always stored normalised (see normaliseActivity). SUGGESTED_ACTIVITIES only seeds the pickers.
+ */
+export type Activity = string;
+
+export const SUGGESTED_ACTIVITIES = [
+  'swimming',
+  'badminton',
+  'cycling',
+  'running',
+  'drawing',
+  'gym',
+  'yoga',
+  'football',
+  'cricket',
+  'basketball',
+  'hiking',
+  'dance',
+  'meditation',
+  'reading',
+] as const;
+
+export const MAX_INTERESTS = 20;
+
+// Rules out markup, paths and control characters; letters in any script (Tamil, Hindi...) are fine.
+const ACTIVITY_FORBIDDEN = /[<>{}\[\]\\/|*#@$%^=~`"\u0000-\u001f]/;
+
+/** Trim, collapse spaces, lowercase. Returns null if it is not a usable activity name (2 to 30 characters). */
+export function normaliseActivity(input: string): string | null {
+  const s = input.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (s.length < 2 || s.length > 30 || ACTIVITY_FORBIDDEN.test(s)) return null;
+  return s;
+}
+
+/** "rock climbing" -> "Rock Climbing". */
+export function activityLabel(activity: string): string {
+  return activity.replace(/(^|[ \-'])(\S)/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+/** Activities in use across the app, most popular first, for filters and pickers. */
+export type ActivityInfo = { name: string; count: number };
+
+export type UpdateInterestsRequest = { interests: Interest[] };
+export type UpdateGoalRequest = { title: string; category: Activity };
 
 export type QuestType = 'daily' | 'weekly' | 'stretch';
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';

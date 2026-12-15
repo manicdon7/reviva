@@ -48,6 +48,7 @@ export type QuestDoc = {
   targetCount: number;
   xp: number;
   authorId: ObjectId | null; // null = library quest
+  generated?: boolean; // a template made for an activity with no hand-written quests
   createdAt: Date;
 };
 

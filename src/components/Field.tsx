@@ -17,7 +17,7 @@ export function Field({
     <View style={styles.wrap}>
       {label ? <T v="label">{label}</T> : null}
       <TextInput
-        placeholderTextColor={c.inkMuted}
+        placeholderTextColor={c.lineStrong}
         accessibilityLabel={label}
         accessibilityHint={hint}
         onFocus={(e) => {

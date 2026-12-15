@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { MessagesButton } from '@/components/MessagesButton';
 import { Header, IconButton, Screen } from '@/components/Screen';
 import { ProfileView } from '@/components/ProfileView';
 import { useMe } from '@/lib/auth';
@@ -12,7 +13,7 @@ export default function You() {
         title="You"
         right={
           <>
-            <IconButton icon="message-circle" label="Messages" onPress={() => router.push('/chats')} />
+            <MessagesButton />
             <IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />
           </>
         }

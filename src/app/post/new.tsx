@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
@@ -10,6 +10,7 @@ import { T } from '@/components/Text';
 import { createPost, getUserQuest } from '@/lib/api';
 import { FEELINGS } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
+import { notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import { getCoords } from '@/lib/location';
 import { compressAndUpload, pickPhoto } from '@/lib/media';
@@ -71,7 +72,7 @@ export default function NewPost() {
           progress.status === 'completed'
             ? `Quest done. Streak: ${progress.streak} ${progress.streak === 1 ? 'day' : 'days'}.`
             : `${progress.progress} of ${progress.target} done. Streak: ${progress.streak} ${progress.streak === 1 ? 'day' : 'days'}.`;
-        Alert.alert('Posted', msg);
+        notify('Posted', msg);
       }
     } catch (e) {
       setError(errorText(e));

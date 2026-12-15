@@ -1,14 +1,15 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
+import { ActivityFilter } from '@/components/ActivityFilter';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { MeetupCard } from '@/components/MeetupCard';
 import { Header, Screen } from '@/components/Screen';
 import { joinMeetup, leaveMeetup, nearbyMeetups } from '@/lib/api';
-import { ACTIVITIES, ACTIVITY_LABEL, type Activity } from '@/lib/activities';
+import type { Activity } from '@/lib/activities';
 import { errorText, meetupDay, meetupTime } from '@/lib/format';
 import { getCoords } from '@/lib/location';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
@@ -68,16 +69,7 @@ export default function Meetups() {
     >
       <Header title="Meetups" />
       <View style={styles.filters}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-          <Chip selected={!activity} onPress={() => setActivity(null)}>
-            All
-          </Chip>
-          {ACTIVITIES.map((a) => (
-            <Chip key={a} selected={activity === a} onPress={() => setActivity(activity === a ? null : a)}>
-              {ACTIVITY_LABEL[a]}
-            </Chip>
-          ))}
-        </ScrollView>
+        <ActivityFilter value={activity} onChange={setActivity} />
         <View style={styles.row}>
           <Chip selected={beginner} onPress={() => setBeginner(!beginner)}>
             Beginner-friendly

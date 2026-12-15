@@ -7,16 +7,23 @@ import { badRequest, notFound } from '../lib/errors.js';
 import { toPoint } from '../lib/geo.js';
 import { toMe } from '../lib/mappers.js';
 import { activity, coords, objectIdString, parse, trimmed } from '../lib/validate.js';
+import { MAX_INTERESTS } from '../../../shared/api.js';
 import { assignWeek } from '../services/quests.js';
 
 const interest = z.object({ activity, skillLevel: z.enum(['beginner', 'intermediate', 'advanced']) });
 
 const onboardingBody = z.object({
   name: trimmed(2, 40),
-  interests: z.array(interest).min(1).max(6),
+  interests: z.array(interest).min(1).max(MAX_INTERESTS),
   goal: z.object({ title: trimmed(3, 120), category: activity }),
   neverTried: trimmed(0, 120).nullable(),
 });
+
+const goalBody = z.object({ title: trimmed(3, 120), category: activity });
+const interestsBody = z.object({ interests: z.array(interest).min(1).max(MAX_INTERESTS) });
+
+/** One entry per activity (the latest wins), so "Yoga" and "yoga " do not clash. */
+const unique = <T extends { activity: string }>(items: T[]) => [...new Map(items.map((i) => [i.activity, i])).values()];
 
 const updateBody = z
   .object({
@@ -55,12 +62,11 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
 
   app.post('/me/onboarding', async (req) => {
     const body = parse(onboardingBody, req.body);
-    const activities = body.interests.map((i) => i.activity);
-    if (new Set(activities).size !== activities.length) throw badRequest('Pick each activity once.');
+    const interests = unique(body.interests);
 
     await db.users.updateOne(
       { _id: req.userId },
-      { $set: { name: body.name, interests: body.interests, neverTried: body.neverTried || null, onboarded: true } },
+      { $set: { name: body.name, interests, neverTried: body.neverTried || null, onboarded: true } },
     );
     // One main goal: retire the old one before adding the new one (a unique index enforces this).
     await db.goals.updateMany({ userId: req.userId, status: 'active' }, { $set: { status: 'dropped' } });
@@ -69,6 +75,30 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
       userId: req.userId,
       title: body.goal.title,
       category: body.goal.category,
+      status: 'active',
+      createdAt: clock(),
+    });
+    await assignWeek(db, req.userId, clock());
+    return loadMe(req.userId);
+  });
+
+  /** Replace the list of activities a person follows. New activities get quests straight away. */
+  app.put('/me/interests', async (req) => {
+    const { interests } = parse(interestsBody, req.body);
+    await db.users.updateOne({ _id: req.userId }, { $set: { interests: unique(interests) } });
+    await assignWeek(db, req.userId, clock());
+    return loadMe(req.userId);
+  });
+
+  /** Change the main goal. There is only ever one active goal. */
+  app.put('/me/goal', async (req) => {
+    const body = parse(goalBody, req.body);
+    await db.goals.updateMany({ userId: req.userId, status: 'active' }, { $set: { status: 'dropped' } });
+    await db.goals.insertOne({
+      _id: new ObjectId(),
+      userId: req.userId,
+      title: body.title,
+      category: body.category,
       status: 'active',
       createdAt: clock(),
     });

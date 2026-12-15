@@ -1,13 +1,14 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Field';
 import { QuestCard } from '@/components/QuestCard';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { acceptQuest, getUserQuest, skipQuest } from '@/lib/api';
-import { ACTIVITY_ICON, ACTIVITY_LABEL } from '@/lib/activities';
+import { activityIcon, activityLabel } from '@/lib/activities';
+import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import type { UserQuest } from '@shared/api';
 import { space } from '@/theme';
@@ -50,21 +51,22 @@ export default function QuestDetail() {
     setBusy(false);
   };
 
-  const skip = () =>
-    Alert.alert('Swap this quest?', 'You get a different quest of the same type.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Swap',
-        onPress: async () => {
-          try {
-            await skipQuest(uq.id);
-            router.back();
-          } catch (e) {
-            setError(errorText(e));
-          }
-        },
-      },
-    ]);
+  const skip = async () => {
+    if (
+      !(await confirm({
+        title: 'Swap this quest?',
+        message: 'You get a different quest of the same type.',
+        confirmLabel: 'Swap',
+      }))
+    )
+      return;
+    try {
+      await skipQuest(uq.id);
+      router.back();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
 
   return (
     <Screen
@@ -93,9 +95,9 @@ export default function QuestDetail() {
       <Header title="Quest" back />
       <QuestCard
         title={q.title}
-        activity={ACTIVITY_LABEL[q.activity]}
+        activity={activityLabel(q.activity)}
         type={q.type}
-        icon={ACTIVITY_ICON[q.activity]}
+        icon={activityIcon(q.activity)}
         xp={q.xp}
         progress={uq.status === 'offered' ? undefined : uq.progress / q.targetCount}
         progressLabel={`${uq.progress} of ${q.targetCount} done`}

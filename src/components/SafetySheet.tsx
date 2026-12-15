@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { block, report } from '@/lib/api';
+import { confirm, notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import type { ReportTarget } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
@@ -42,7 +43,7 @@ export function SafetySheet({
     try {
       await report(target.type, target.id, details.trim() ? `${reason}: ${details.trim()}` : reason);
       close();
-      Alert.alert('Report sent', 'We review every report. You can also block this person.');
+      notify('Report sent', 'We review every report. You can also block this person.');
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -50,28 +51,22 @@ export function SafetySheet({
     }
   };
 
-  const doBlock = () => {
+  const doBlock = async () => {
     if (!target) return;
-    Alert.alert(
-      `Block ${target.userName}?`,
-      'They will not see your posts or message you, and you will not see theirs.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Block',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await block(target.userId);
-              close();
-              onBlocked?.();
-            } catch (e) {
-              setError(errorText(e));
-            }
-          },
-        },
-      ],
-    );
+    const yes = await confirm({
+      title: `Block ${target.userName}?`,
+      message: 'They will not see your posts or message you, and you will not see theirs.',
+      confirmLabel: 'Block',
+      destructive: true,
+    });
+    if (!yes) return;
+    try {
+      await block(target.userId);
+      close();
+      onBlocked?.();
+    } catch (e) {
+      setError(errorText(e));
+    }
   };
 
   return (

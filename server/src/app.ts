@@ -7,6 +7,7 @@ import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOpt
 import type { ObjectId } from 'mongodb';
 import type { Deps } from './deps.js';
 import { HttpError, unauthorized } from './lib/errors.js';
+import { activityRoutes } from './routes/activities.js';
 import { authRoutes } from './routes/auth.js';
 import { chatRoutes } from './routes/chats.js';
 import { mediaRoutes, MAX_UPLOAD_BYTES } from './routes/media.js';
@@ -43,7 +44,13 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
   app.decorateRequest('userId', null as unknown as ObjectId);
 
   await app.register(helmet, { global: true });
-  await app.register(cors, { origin: deps.config.env !== 'production' });
+  await app.register(cors, {
+    // Development: any origin. Production: only the web origins listed in CORS_ORIGINS (none by default).
+    origin: deps.config.env === 'production' ? deps.config.corsOrigins : true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
+    maxAge: 86400,
+  });
   // Off in tests, where every request comes from one address.
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute', allowList: () => deps.config.env === 'test' });
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 0 } });
@@ -98,6 +105,7 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
           req.userId = await deps.tokens.verifyAccess(token);
         });
         await meRoutes(scope, deps);
+        await activityRoutes(scope, deps);
         await questRoutes(scope, deps);
         await mediaRoutes(scope, deps);
         await postRoutes(scope, deps);

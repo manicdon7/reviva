@@ -86,3 +86,21 @@ describe('code abuse limits', () => {
     expect(locked.json().error.code).toBe('too_many_attempts');
   });
 });
+
+describe('CORS', () => {
+  it('lets a web page use every method the API has', async () => {
+    for (const method of ['PUT', 'PATCH', 'DELETE']) {
+      const res = await t.app.inject({
+        method: 'OPTIONS',
+        url: '/v1/me/interests',
+        headers: {
+          origin: 'http://localhost:8099',
+          'access-control-request-method': method,
+          'access-control-request-headers': 'authorization,content-type',
+        },
+      });
+      expect(res.statusCode).toBe(204);
+      expect(res.headers['access-control-allow-methods']).toContain(method);
+    }
+  });
+});

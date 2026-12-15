@@ -190,6 +190,66 @@ export const QUESTS: Q[] = [
     'Many Chennai parks have free outdoor equipment.',
   ],
   ['Do 10 push-ups, 3 times this week', 'gym', 'stretch', 1, 3, 50, 'Knee push-ups count.'],
+
+  ['Do 15 minutes of yoga', 'yoga', 'daily', 1, 1, 15, 'Follow a video or your own flow. Mat optional.'],
+  ['Hold 5 slow sun salutations', 'yoga', 'daily', 2, 1, 20, 'Match your breath to each movement.'],
+  ['Practise yoga 3 times this week', 'yoga', 'weekly', 1, 3, 40, 'Three sessions of at least 15 minutes.'],
+  ['Learn 1 new pose this week', 'yoga', 'weekly', 2, 2, 40, 'Two sessions working on one pose. Post your progress.'],
+  ['Take 1 beginner yoga class', 'yoga', 'stretch', 1, 1, 50, 'A studio, a park group or an online class all count.'],
+
+  [
+    'Do 10 minutes of ball control drills',
+    'football',
+    'daily',
+    1,
+    1,
+    15,
+    'Toe taps, juggling, short passes against a wall.',
+  ],
+  ['Take 50 shots on goal', 'football', 'daily', 2, 1, 20, 'Both feet. Count the ones on target.'],
+  ['Play football 2 times this week', 'football', 'weekly', 1, 2, 40, 'Any format: 5-a-side, practice or a full game.'],
+  ['Play 1 full match', 'football', 'weekly', 2, 1, 50, 'A full game, not just a kickabout.'],
+  [
+    'Join 1 pickup game at a public ground',
+    'football',
+    'stretch',
+    1,
+    1,
+    50,
+    'Ask to join. Most groups welcome new players.',
+  ],
+
+  ['Walk 30 minutes outdoors', 'hiking', 'daily', 1, 1, 15, 'A park, a trail or a quiet road. Phone in your pocket.'],
+  ['Climb 20 flights of stairs', 'hiking', 'daily', 2, 1, 20, 'Good training for the trail. Take it steady.'],
+  ['Hike or trek 1 trail this week', 'hiking', 'weekly', 2, 1, 50, 'Carry water. Tell someone where you are going.'],
+  ['Walk 3 times this week for at least 45 minutes', 'hiking', 'weekly', 1, 3, 40, 'Build the base for a longer hike.'],
+  ['Go on 1 nature walk with a group', 'hiking', 'stretch', 1, 1, 50, 'Look for a beginner-friendly meetup.'],
+
+  ['Dance to 1 song all the way through', 'dance', 'daily', 1, 1, 10, 'No steps needed. Just move for the whole song.'],
+  ['Practise 1 routine for 15 minutes', 'dance', 'daily', 2, 1, 20, 'Use a tutorial video or your own choreography.'],
+  ['Dance 3 times this week', 'dance', 'weekly', 1, 3, 40, 'Three sessions of at least 15 minutes.'],
+  ['Learn 1 new step this week', 'dance', 'weekly', 2, 2, 40, 'Two sessions on one step. Post a short clip.'],
+  ['Join 1 beginner dance class', 'dance', 'stretch', 1, 1, 50, 'Folk, Bollywood, salsa or classical all count.'],
+
+  ['Meditate for 10 minutes', 'meditation', 'daily', 1, 1, 15, 'Sit comfortably and follow your breath.'],
+  ['Do 5 minutes of slow breathing', 'meditation', 'daily', 1, 1, 10, 'In for 4, out for 6.'],
+  ['Meditate 5 times this week', 'meditation', 'weekly', 2, 5, 50, 'Short sessions are fine. Consistency matters.'],
+  ['Meditate 3 times this week', 'meditation', 'weekly', 1, 3, 40, 'Three sessions of at least 10 minutes.'],
+  ['Try 1 guided meditation', 'meditation', 'stretch', 1, 1, 50, 'Use an app, a video or a local group.'],
+
+  ['Read for 20 minutes', 'reading', 'daily', 1, 1, 15, 'Print or screen. Phone on silent.'],
+  ['Read 10 pages', 'reading', 'daily', 1, 1, 10, 'Any book you want to finish.'],
+  ['Read on 5 days this week', 'reading', 'weekly', 2, 5, 50, 'Even 10 minutes counts.'],
+  ['Finish 1 book this week', 'reading', 'weekly', 3, 1, 60, 'A short one is fine.'],
+  [
+    'Visit 1 public library',
+    'reading',
+    'stretch',
+    1,
+    1,
+    50,
+    'Look around and borrow something you would not usually pick.',
+  ],
 ];
 
 // Suggested public venues. Coordinates are approximate: check each on a map before launch.
@@ -208,4 +268,10 @@ export const VENUES: [name: string, activity: Activity, lat: number, lng: number
   ['Government Museum, Egmore', 'drawing', 13.07, 80.2565],
   ['Nageswara Rao Park, Mylapore', 'gym', 13.033, 80.27],
   ['Marina Beach outdoor gym', 'gym', 13.052, 80.2815],
+  ['Jawaharlal Nehru Stadium', 'football', 13.0868, 80.2744],
+  ['Nageswara Rao Park lawn, Mylapore', 'yoga', 13.033, 80.27],
+  ['Semmozhi Poonga open lawn', 'yoga', 13.0507, 80.252],
+  ['Theosophical Society gardens, Adyar', 'meditation', 13.0067, 80.2609],
+  ['Connemara Public Library', 'reading', 13.0715, 80.2578],
+  ['Anna Centenary Library, Kotturpuram', 'reading', 13.01, 80.242],
 ];

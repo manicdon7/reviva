@@ -17,6 +17,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx expo lint
+      - run: npm run check:contrast
       - run: npx prettier --check "src/**/*.{ts,tsx}" "shared/**/*.ts" "server/src/**/*.ts" "server/test/**/*.ts"
 
   server:

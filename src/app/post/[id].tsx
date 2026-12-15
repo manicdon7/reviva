@@ -8,9 +8,10 @@ import { PostCard } from '@/components/PostCard';
 import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { addComment, getComments, getPost, setReaction, startConversation } from '@/lib/api';
-import { ACTIVITY_LABEL, REACTIONS, type ReactionType } from '@/lib/activities';
+import { addComment, deletePost, getComments, getPost, setReaction, startConversation } from '@/lib/api';
+import { activityLabel, REACTIONS, type ReactionType } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
+import { confirm } from '@/lib/confirm';
 import { errorText, timeAgo } from '@/lib/format';
 import { ApiError } from '@/lib/http';
 import type { Comment, FeedPost } from '@shared/api';
@@ -58,6 +59,23 @@ export default function PostDetail() {
       await setReaction(post.id, type, on);
     } catch {
       load();
+    }
+  };
+
+  const remove = async () => {
+    if (!post) return;
+    const yes = await confirm({
+      title: 'Delete this post?',
+      message: 'The photo and its comments are removed. Your quest progress stays.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!yes) return;
+    try {
+      await deletePost(post.id);
+      router.back();
+    } catch (e) {
+      setError(errorText(e));
     }
   };
 
@@ -119,7 +137,7 @@ export default function PostDetail() {
           <PostCard
             author={post.author.name || 'Reviva member'}
             avatarUri={post.author.avatarUrl}
-            quest={`${post.questTitle ?? ACTIVITY_LABEL[post.activity]} · ${timeAgo(post.createdAt)}`}
+            quest={`${post.questTitle ?? activityLabel(post.activity)} · ${timeAgo(post.createdAt)}`}
             mediaUrl={post.mediaUrl}
             mediaAlt={`Proof photo from ${post.author.name}`}
             caption={post.caption}
@@ -141,7 +159,11 @@ export default function PostDetail() {
             <Button block variant="dark" icon="message-circle" onPress={chat}>
               {"I'm into this too"}
             </Button>
-          ) : null}
+          ) : (
+            <Button block variant="danger" icon="trash" onPress={remove}>
+              Delete post
+            </Button>
+          )}
         </>
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}

@@ -5,12 +5,12 @@ Set a goal. Finish it. Meet the people doing the same.
 A mobile app for personal-growth quests across sports, creative and learning activities, with proof posts
 and local meetups. Closed beta in Chennai.
 
-| Part | Stack |
-| --- | --- |
-| App (`/`) | Expo SDK 58, Expo Router, TypeScript, Material Community Icons |
-| API (`server/`) | Node 22, Fastify 5, MongoDB 7 driver, Zod, JWT (jose), WebSocket |
-| Contract (`shared/api.ts`) | Request and response types imported by both sides |
-| Database | MongoDB Atlas: geo (2dsphere) indexes for Nearby, GridFS for photos |
+| Part                       | Stack                                                                                        |
+| -------------------------- | -------------------------------------------------------------------------------------------- |
+| App (`/`)                  | Expo SDK 58, Expo Router, TypeScript, Material Community Icons, "Volt" theme (Day and Night) |
+| API (`server/`)            | Node 22, Fastify 5, MongoDB 7 driver, Zod, JWT (jose), WebSocket                             |
+| Contract (`shared/api.ts`) | Request and response types imported by both sides                                            |
+| Database                   | MongoDB Atlas: geo (2dsphere) indexes for Nearby, GridFS for photos                          |
 
 ## Run it locally
 
@@ -33,11 +33,19 @@ npx expo start
 Without Twilio configured, the API runs in development mode: each sign-in code is printed in the server log
 (or fixed to `DEV_OTP_CODE` if you set it). The server refuses to start in production without Twilio.
 
+## Try it without Atlas or Twilio
+
+```bash
+cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory MongoDB, quests seeded
+# sign in with any Indian mobile number and the code 123456
+```
+
 ## Checks
 
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
-cd server && npm run typecheck && npm test                  # API: 24 tests against an in-memory MongoDB
+npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
+cd server && npm run typecheck && npm test                  # API: 33 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -71,6 +79,12 @@ or your own keystore before publishing to the Play Store.
 60-day refresh token. Refresh tokens are stored hashed, rotate on every use, and are revoked on sign-out. The
 app keeps them in the Keychain or Keystore (`expo-secure-store`) and refreshes a minute before expiry.
 
+**Any activity.** People are not limited to a fixed list. They pick from the popular activities or type their
+own ("rock climbing", "kite flying", Tamil names work too), follow up to 20, and change them or their main goal
+any time in Settings. Names are normalised (`normaliseActivity` in `shared/api.ts`). Activities with no
+hand-written quests get a generated daily and weekly quest, and the popular list (`GET /activities`) is built
+from what people actually follow, so new activities show up in filters and pickers by themselves.
+
 **Quests.** Each India week (Monday start, UTC+5:30), `assignWeek` offers 1 daily, 1 weekly and 1 stretch
 quest. Daily and weekly come from the main goal, then other interests, at a difficulty that suits the person's
 level. Stretch comes from an activity they have not picked. People can swap a quest or add their own.
@@ -98,16 +112,17 @@ and of blocked people are hidden. Reports wait in the `reports` collection with 
 All routes are under `/v1`, take and return JSON, and need `Authorization: Bearer <access token>` unless marked
 public. Errors look like `{ "error": { "code": "full", "message": "This meetup is full." } }`.
 
-| Area | Routes |
-| --- | --- |
-| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
-| Me | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/location`, `POST /me/push-tokens` |
-| Quests | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests` |
-| Posts | `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `GET/POST /posts/:id/comments` |
-| People | `GET /users/:id` |
-| Chat | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws` |
-| Meetups | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues` |
-| Safety | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId` |
+| Area          | Routes                                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout`                                                                              |
+| Me            | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/interests`, `PUT /me/goal`, `PUT /me/location`, `POST /me/push-tokens`                                       |
+| Activities    | `GET /activities`                                                                                                                                             |
+| Quests        | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests`                                 |
+| Posts         | `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `GET/POST /posts/:id/comments` |
+| People        | `GET /users/:id`                                                                                                                                              |
+| Chat          | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws`                        |
+| Meetups       | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues`                                                         |
+| Safety        | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId`                                                                                                  |
 
 ## Layout
 
@@ -120,6 +135,7 @@ server/test/      API tests                   app.config.ts    build-time API UR
 
 ## Known limits
 
+- Hosting the app on the web needs the site's origin in the API's `CORS_ORIGINS` (comma separated). The phone app does not.
 - Realtime fan-out is in-process, so run one API instance (enough for the beta). To scale out, swap
   `services/realtime.ts` for MongoDB change streams or Redis behind the same interface.
 - Moderation has no admin screen yet: review `reports` in Atlas.

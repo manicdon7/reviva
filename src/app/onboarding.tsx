@@ -1,32 +1,25 @@
+import { MAX_INTERESTS, type SkillLevel } from '@shared/api';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { completeOnboarding } from '@/lib/api';
-import { ACTIVITIES, ACTIVITY_ICON, ACTIVITY_LABEL, type Activity } from '@/lib/activities';
+import { activityIcon, activityLabel, goalIdeas } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
 import { getCoords } from '@/lib/location';
+import { refreshActivities } from '@/lib/useActivities';
 import { radius, space, useTheme } from '@/theme';
 
-type Level = 'beginner' | 'intermediate' | 'advanced';
-const LEVELS: { id: Level; label: string }[] = [
+const LEVELS: { id: SkillLevel; label: string }[] = [
   { id: 'beginner', label: 'New to it' },
   { id: 'intermediate', label: 'Regular' },
   { id: 'advanced', label: 'Serious' },
 ];
-
-const GOAL_IDEAS: Record<Activity, string[]> = {
-  swimming: ['Swim 1 km without stopping', 'Learn to swim properly', 'Swim 3 times a week'],
-  badminton: ['Play badminton 3 times a week', 'Win a local doubles game', 'Improve my smash'],
-  cycling: ['Ride 50 km in one go', 'Cycle to work twice a week', 'Ride ECR to Mahabalipuram'],
-  running: ['Run 5 km without stopping', 'Run a 10 km race', 'Run 3 times a week'],
-  drawing: ['Fill a sketchbook', 'Draw every day for 30 days', 'Draw people from life'],
-  gym: ['Train 4 times a week', 'Do 10 push-ups in a row', 'Deadlift my body weight'],
-};
 
 const STEPS = 5;
 
@@ -34,27 +27,27 @@ export default function Onboarding() {
   const { setMe } = useAuth();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
-  const [levels, setLevels] = useState<Partial<Record<Activity, Level>>>({});
-  const [goalActivity, setGoalActivity] = useState<Activity | null>(null);
+  const [levels, setLevels] = useState<Record<string, SkillLevel>>({});
+  const [goalActivity, setGoalActivity] = useState<string | null>(null);
   const [goalTitle, setGoalTitle] = useState('');
   const [neverTried, setNeverTried] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const picked = Object.keys(levels) as Activity[];
+  const picked = Object.keys(levels);
 
-  const toggle = (a: Activity) =>
+  const toggle = (a: string) =>
     setLevels((prev) => {
       const next = { ...prev };
       if (next[a]) delete next[a];
-      else next[a] = 'beginner';
+      else if (Object.keys(next).length < MAX_INTERESTS) next[a] = 'beginner';
       return next;
     });
 
   const canNext = [
     name.trim().length >= 2,
     picked.length > 0,
-    !!goalActivity && goalTitle.trim().length >= 3,
+    !!goalActivity && picked.includes(goalActivity) && goalTitle.trim().length >= 3,
     true,
     true,
   ][step];
@@ -70,6 +63,7 @@ export default function Onboarding() {
         goal: { title: goalTitle.trim(), category: goalActivity! },
         neverTried: neverTried.trim() || null,
       });
+      refreshActivities();
       setMe(me);
     } catch (e) {
       setError(errorText(e));
@@ -121,19 +115,17 @@ export default function Onboarding() {
       )}
 
       {step === 1 && (
-        <Question title="What are you into?" sub="Pick everything you do now, then how often.">
-          <View style={styles.chips}>
-            {ACTIVITIES.map((a) => (
-              <Chip key={a} icon={ACTIVITY_ICON[a]} selected={!!levels[a]} onPress={() => toggle(a)}>
-                {ACTIVITY_LABEL[a]}
-              </Chip>
-            ))}
-          </View>
+        <Question
+          title="What are you into?"
+          sub="Pick as many as you like, or add your own. Then tell us how often you do each."
+        >
+          <ActivityPicker selected={picked} onToggle={toggle} />
+          {picked.length >= MAX_INTERESTS ? (
+            <Notice>{`That is the most you can follow: ${MAX_INTERESTS}.`}</Notice>
+          ) : null}
           {picked.map((a) => (
             <View key={a} style={styles.levelRow}>
-              <T v="label" style={styles.levelName}>
-                {ACTIVITY_LABEL[a]}
-              </T>
+              <T v="label">{activityLabel(a)}</T>
               <View style={styles.chips}>
                 {LEVELS.map((l) => (
                   <Chip key={l.id} selected={levels[a] === l.id} onPress={() => setLevels({ ...levels, [a]: l.id })}>
@@ -152,21 +144,21 @@ export default function Onboarding() {
             {picked.map((a) => (
               <Chip
                 key={a}
-                icon={ACTIVITY_ICON[a]}
+                icon={activityIcon(a)}
                 selected={goalActivity === a}
                 onPress={() => {
                   setGoalActivity(a);
                   setGoalTitle('');
                 }}
               >
-                {ACTIVITY_LABEL[a]}
+                {activityLabel(a)}
               </Chip>
             ))}
           </View>
           {goalActivity ? (
             <>
               <View style={styles.chips}>
-                {GOAL_IDEAS[goalActivity].map((g) => (
+                {goalIdeas(goalActivity).map((g) => (
                   <Chip key={g} tone="soft" selected={goalTitle === g} onPress={() => setGoalTitle(g)}>
                     {g}
                   </Chip>
@@ -187,21 +179,14 @@ export default function Onboarding() {
       {step === 3 && (
         <Question
           title="What have you never tried?"
-          sub="Something you have avoided but would be good for you. We use it for stretch quests."
+          sub="Something you have avoided but would be good for you. We use it to pick stretch quests."
         >
-          <View style={styles.chips}>
-            {ACTIVITIES.filter((a) => !levels[a]).map((a) => (
-              <Chip
-                key={a}
-                icon={ACTIVITY_ICON[a]}
-                selected={neverTried === ACTIVITY_LABEL[a]}
-                onPress={() => setNeverTried(ACTIVITY_LABEL[a])}
-              >
-                {ACTIVITY_LABEL[a]}
-              </Chip>
-            ))}
-          </View>
-          <Field placeholder="Or describe it" value={neverTried} onChangeText={setNeverTried} maxLength={120} />
+          <ActivityPicker
+            selected={neverTried ? [neverTried.toLowerCase()] : []}
+            onToggle={(a) => setNeverTried((cur) => (cur.toLowerCase() === a ? '' : activityLabel(a)))}
+            exclude={picked}
+            placeholder="Or add your own"
+          />
         </Question>
       )}
 
@@ -250,6 +235,5 @@ const styles = StyleSheet.create({
   q: { gap: space[4] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   levelRow: { gap: space[2] },
-  levelName: { marginTop: space[1] },
   footer: { gap: space[2] },
 });
