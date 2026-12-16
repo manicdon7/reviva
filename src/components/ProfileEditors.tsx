@@ -46,9 +46,12 @@ export function ActivitiesEditor() {
     if (picked.length === 0) return setMsg({ text: 'Keep at least 1 activity.', danger: true });
     setBusy(true);
     try {
-      setMe(
-        await updateInterests({ interests: picked.map((activity) => ({ activity, skillLevel: levels[activity]! })) }),
-      );
+      const saved = await updateInterests({
+        interests: picked.map((activity) => ({ activity, skillLevel: levels[activity]! })),
+      });
+      setMe(saved);
+      // The server tidies names (aliases, spelling), so show what was actually saved.
+      setLevels(Object.fromEntries(saved.interests.map((i) => [i.activity, i.skillLevel])));
       refreshActivities();
       setMsg({ text: 'Saved. Your quests now include these activities.' });
     } catch (e) {
@@ -97,7 +100,9 @@ export function GoalEditor() {
       return setMsg({ text: 'Pick an activity and write your goal.', danger: true });
     setBusy(true);
     try {
-      setMe(await updateGoal({ title: title.trim(), category: activity }));
+      const saved = await updateGoal({ title: title.trim(), category: activity });
+      setMe(saved);
+      if (saved.goal) setActivity(saved.goal.category);
       setMsg({ text: 'Saved. Your weekly quests follow this goal.' });
     } catch (e) {
       setMsg({ text: errorText(e), danger: true });

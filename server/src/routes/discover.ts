@@ -1,7 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { ObjectId } from 'mongodb';
 import { z } from 'zod';
-import { SUGGESTED_ACTIVITIES, normaliseActivity, type ActivityItem, type SearchResult } from '../../../shared/api.js';
+import {
+  SUGGESTED_ACTIVITIES,
+  activityMatches,
+  editDistance,
+  normaliseActivity,
+  type ActivityItem,
+  type SearchResult,
+} from '../../../shared/api.js';
 import type { Deps } from '../deps.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { parse } from '../lib/validate.js';
@@ -24,14 +31,47 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
         )
         .limit(20)
         .toArray(),
-      db.users.distinct('interests.activity', { 'interests.activity': pattern }),
+      db.users.distinct('interests.activity') as Promise<string[]>,
     ]);
 
+    // Activities: contains the text, an alias, or a likely typo ("swiming"). Exact starts first.
     const needle = normaliseActivity(q) ?? q.toLowerCase();
-    const activities = [...new Set([...SUGGESTED_ACTIVITIES, ...(followed as string[])])]
-      .filter((a) => a.includes(needle))
-      .sort((a, b) => Number(!a.startsWith(needle)) - Number(!b.startsWith(needle)) || a.localeCompare(b))
+    const activities = [...new Set([...SUGGESTED_ACTIVITIES, ...followed])]
+      .filter((a) => activityMatches(q, a))
+      .sort(
+        (a, b) =>
+          Number(!a.startsWith(needle)) - Number(!b.startsWith(needle)) ||
+          editDistance(needle, a) - editDistance(needle, b) ||
+          a.localeCompare(b),
+      )
       .slice(0, 12);
+
+    // People: if the plain search finds few, also try names that are a typo away ("priyaa" -> "Priya").
+    if (people.length < 5 && needle.length >= 3) {
+      const first = escapeRegex(needle[0]!);
+      const near = await db.users
+        .find(
+          {
+            name: new RegExp(`^${first}`, 'i'),
+            onboarded: true,
+            _id: { $nin: [...blocked, req.userId, ...people.map((p) => p._id)] },
+          },
+          { projection: { name: 1, avatarMediaId: 1, city: 1 } },
+        )
+        .limit(300)
+        .toArray();
+      const budget = needle.length <= 3 ? 0 : needle.length <= 8 ? 1 : 2;
+      const typoMatches = near.filter((u) =>
+        u.name
+          .toLowerCase()
+          .split(/\s+/)
+          .some(
+            (word) =>
+              editDistance(needle, word.slice(0, needle.length + 1)) <= budget || editDistance(needle, word) <= budget,
+          ),
+      );
+      people.push(...typoMatches.slice(0, 10 - people.length));
+    }
 
     return {
       people: people.map((p) => ({ id: p._id.toHexString(), name: p.name, avatarUrl: avatarUrl(p), city: p.city })),

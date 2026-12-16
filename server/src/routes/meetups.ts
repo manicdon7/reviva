@@ -8,6 +8,7 @@ import { conflict, forbidden, gone, notFound } from '../lib/errors.js';
 import { fromPoint, metresToKm, toPoint } from '../lib/geo.js';
 import { avatarUrl } from '../lib/mappers.js';
 import { activity, coords, oid, parse, trimmed } from '../lib/validate.js';
+import { canonicalActivity } from '../services/activities.js';
 import { blockedIds, isBlocked } from '../services/safety.js';
 
 const NEARBY_METRES = 15_000;
@@ -104,7 +105,7 @@ export async function meetupRoutes(app: FastifyInstance, { db, push, clock }: De
     await db.meetups.insertOne({
       _id: id,
       hostId: req.userId,
-      activity: body.activity,
+      activity: await canonicalActivity(db, body.activity),
       title: body.title,
       placeName: body.placeName,
       location: toPoint(body.location, false), // a public venue, so the exact point is fine

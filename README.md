@@ -53,7 +53,7 @@ cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory Mo
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
 npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
-cd server && npm run typecheck && npm test                  # API: 38 tests against an in-memory MongoDB
+cd server && npm run typecheck && npm test                  # API: 48 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -86,6 +86,12 @@ or your own keystore before publishing to the Play Store.
 **Auth.** Phone number and a 6-digit SMS code (Twilio Verify). The API issues a 15-minute access token and a
 60-day refresh token. Refresh tokens are stored hashed, rotate on every use, and are revoked on sign-out. The
 app keeps them in the Keychain or Keystore (`expo-secure-store`) and refreshes a minute before expiry.
+
+**Spelling and other names.** 42 activities are suggested, and anything else can be typed. "Soccer" and
+"jogging" are understood as Football and Running. A likely misspelling in the app asks "Did you mean
+Swimming?" first. On the server a name one letter away from a known activity (5+ letters) is merged into it, so
+communities never split into "swimming" and "swiming". Names that differ by a number are never merged. Search
+is typo-tolerant for activities and people too. Logic: `shared/api.ts` and `server/src/services/activities.ts`.
 
 **Any activity.** People are not limited to a fixed list. They pick from the popular activities or type their
 own ("rock climbing", "kite flying", Tamil names work too), follow up to 20, and change them or their main goal

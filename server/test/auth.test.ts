@@ -104,3 +104,36 @@ describe('CORS', () => {
     }
   });
 });
+
+describe('profile photo', () => {
+  it('sets an uploaded photo as the avatar, and refuses someone else’s file', async () => {
+    const { onboard, upload } = await import('./helpers.js');
+    const me = await onboard(t.app);
+    const other = await onboard(t.app);
+    const mediaId = await upload(t.app, me);
+
+    const res = await t.app.inject({
+      method: 'PATCH',
+      url: '/v1/me',
+      headers: me.auth,
+      payload: { avatarMediaId: mediaId },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().avatarUrl).toBe(`/v1/media/${mediaId}`);
+    // Other people can see it on the profile and in the feed.
+    expect((await t.app.inject({ method: 'GET', url: `/v1/media/${mediaId}`, headers: other.auth })).statusCode).toBe(
+      200,
+    );
+    expect(
+      (await t.app.inject({ method: 'GET', url: `/v1/users/${me.id}`, headers: other.auth })).json().avatarUrl,
+    ).toBe(`/v1/media/${mediaId}`);
+
+    const stolen = await t.app.inject({
+      method: 'PATCH',
+      url: '/v1/me',
+      headers: other.auth,
+      payload: { avatarMediaId: mediaId },
+    });
+    expect(stolen.statusCode).toBe(400);
+  });
+});

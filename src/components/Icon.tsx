@@ -73,6 +73,22 @@ const GLYPHS = {
   'check-circle': 'check-circle',
   sparkles: 'star-four-points-outline',
   tune: 'tune-variant',
+  chess: 'chess-pawn',
+  code: 'code-tags',
+  language: 'translate',
+  plant: 'flower-outline',
+  volunteer: 'hand-heart-outline',
+  speaking: 'microphone-outline',
+  bird: 'bird',
+  boxing: 'boxing-glove',
+  piano: 'piano',
+  'table-tennis': 'table-tennis',
+  volleyball: 'volleyball',
+  brush: 'brush',
+  journal: 'notebook-outline',
+  food: 'food-variant',
+  cake: 'cake-variant-outline',
+  craft: 'needle',
 } as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
 
 export type IconName = keyof typeof GLYPHS;

@@ -30,6 +30,7 @@ export default function Settings() {
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [blocks, setBlocks] = useState<BlockedUser[]>([]);
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; danger?: boolean } | null>(null);
 
   useFocusEffect(
@@ -55,11 +56,16 @@ export default function Settings() {
   const changePhoto = async () => {
     if (!profile) return;
     try {
-      const uri = await pickPhoto('library');
+      const uri = await pickPhoto('library', 'avatar');
       if (!uri) return;
-      setMe(await updateMe({ avatarMediaId: await compressAndUpload(uri) }));
+      setMsg(null);
+      setPhotoBusy(true);
+      setMe(await updateMe({ avatarMediaId: await compressAndUpload(uri, 'avatar') }));
+      setMsg({ text: 'Profile photo updated.' });
     } catch (e) {
       setMsg({ text: errorText(e), danger: true });
+    } finally {
+      setPhotoBusy(false);
     }
   };
 
@@ -77,7 +83,7 @@ export default function Settings() {
       <Section title="Profile">
         <View style={styles.row}>
           <Avatar name={profile?.name ?? ''} uri={profile?.avatarUrl} size={64} />
-          <Button variant="outline" size="sm" icon="camera" onPress={changePhoto}>
+          <Button variant="outline" size="sm" icon="camera" onPress={changePhoto} loading={photoBusy}>
             Change photo
           </Button>
         </View>

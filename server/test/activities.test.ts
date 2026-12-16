@@ -135,7 +135,13 @@ describe('any activity', () => {
       name: string;
       count: number;
     }[];
-    expect(list[0]).toEqual({ name: 'kite flying', count: 2 });
+    expect(
+      list
+        .slice(0, 2)
+        .map((a) => a.name)
+        .sort(),
+    ).toEqual(['kite flying', 'rock climbing']);
+    expect(list.slice(0, 2).every((a) => a.count === 2)).toBe(true);
     expect(list.map((a) => a.name)).toContain('swimming'); // suggestions stay even with no users
     expect(list.every((a, i) => i === 0 || list[i - 1]!.count >= a.count)).toBe(true);
     const idle = list.filter((a) => a.count === 0).map((a) => a.name);

@@ -8,6 +8,7 @@ import { toPoint } from '../lib/geo.js';
 import { toMe } from '../lib/mappers.js';
 import { activity, coords, objectIdString, parse, trimmed } from '../lib/validate.js';
 import { MAX_INTERESTS } from '../../../shared/api.js';
+import { canonicalActivities, canonicalActivity } from '../services/activities.js';
 import { assignWeek } from '../services/quests.js';
 
 const interest = z.object({ activity, skillLevel: z.enum(['beginner', 'intermediate', 'advanced']) });
@@ -62,7 +63,8 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
 
   app.post('/me/onboarding', async (req) => {
     const body = parse(onboardingBody, req.body);
-    const interests = unique(body.interests);
+    const interests = unique(await canonicalActivities(db, body.interests));
+    const goalCategory = await canonicalActivity(db, body.goal.category);
 
     await db.users.updateOne(
       { _id: req.userId },
@@ -74,7 +76,7 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
       _id: new ObjectId(),
       userId: req.userId,
       title: body.goal.title,
-      category: body.goal.category,
+      category: goalCategory,
       status: 'active',
       createdAt: clock(),
     });
@@ -85,7 +87,10 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
   /** Replace the list of activities a person follows. New activities get quests straight away. */
   app.put('/me/interests', async (req) => {
     const { interests } = parse(interestsBody, req.body);
-    await db.users.updateOne({ _id: req.userId }, { $set: { interests: unique(interests) } });
+    await db.users.updateOne(
+      { _id: req.userId },
+      { $set: { interests: unique(await canonicalActivities(db, interests)) } },
+    );
     await assignWeek(db, req.userId, clock());
     return loadMe(req.userId);
   });
@@ -98,7 +103,7 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
       _id: new ObjectId(),
       userId: req.userId,
       title: body.title,
-      category: body.category,
+      category: await canonicalActivity(db, body.category),
       status: 'active',
       createdAt: clock(),
     });

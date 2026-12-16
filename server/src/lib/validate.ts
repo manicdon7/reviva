@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
-import { normaliseActivity } from '../../../shared/api.js';
+import { resolveActivityAlias } from '../../../shared/api.js';
 import { badRequest, notFound } from './errors.js';
 
 /** Parses input against a schema; the first problem becomes a 400 with a readable message. */
@@ -25,12 +25,12 @@ export const coords = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-/** Any activity a person writes, normalised ("  Rock   Climbing " becomes "rock climbing"). */
+/** Any activity a person writes, normalised ("  Rock   Climbing " becomes "rock climbing") with known aliases applied ("soccer" becomes "football"). */
 export const activity = z
   .string()
   .max(80)
   .transform((value, ctx) => {
-    const name = normaliseActivity(value);
+    const name = resolveActivityAlias(value);
     if (!name) {
       ctx.addIssue({ code: 'custom', message: 'Use 2 to 30 letters, numbers or spaces.' });
       return z.NEVER;

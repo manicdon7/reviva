@@ -8,6 +8,7 @@
 export type Activity = string;
 
 export const SUGGESTED_ACTIVITIES = [
+  // The first 14 are the everyday ones shown first.
   'swimming',
   'badminton',
   'cycling',
@@ -22,7 +23,105 @@ export const SUGGESTED_ACTIVITIES = [
   'dance',
   'meditation',
   'reading',
+  // Sport and fitness
+  'walking',
+  'tennis',
+  'table tennis',
+  'volleyball',
+  'skating',
+  'boxing',
+  'zumba',
+  'pilates',
+  'rock climbing',
+  'kayaking',
+  // Creative
+  'photography',
+  'painting',
+  'writing',
+  'journaling',
+  'singing',
+  'guitar',
+  'piano',
+  'pottery',
+  'knitting',
+  // Everyday skills and learning
+  'cooking',
+  'baking',
+  'gardening',
+  'chess',
+  'coding',
+  'public speaking',
+  'language learning',
+  'volunteering',
+  'birdwatching',
 ] as const;
+
+/**
+ * Other names people use for the same thing. Looked up after normalising, so "Soccer" and "soccer " both work.
+ * The value is always one of SUGGESTED_ACTIVITIES.
+ */
+export const ACTIVITY_ALIASES: Record<string, string> = {
+  swim: 'swimming',
+  swimmer: 'swimming',
+  pool: 'swimming',
+  bike: 'cycling',
+  biking: 'cycling',
+  cycle: 'cycling',
+  cyclist: 'cycling',
+  run: 'running',
+  jog: 'running',
+  jogging: 'running',
+  marathon: 'running',
+  draw: 'drawing',
+  sketching: 'drawing',
+  sketch: 'drawing',
+  workout: 'gym',
+  workouts: 'gym',
+  weights: 'gym',
+  lifting: 'gym',
+  'weight training': 'gym',
+  fitness: 'gym',
+  soccer: 'football',
+  futsal: 'football',
+  hike: 'hiking',
+  trek: 'hiking',
+  trekking: 'hiking',
+  dancing: 'dance',
+  meditate: 'meditation',
+  mindfulness: 'meditation',
+  read: 'reading',
+  books: 'reading',
+  walk: 'walking',
+  'brisk walk': 'walking',
+  'ping pong': 'table tennis',
+  tt: 'table tennis',
+  'table-tennis': 'table tennis',
+  skate: 'skating',
+  skateboarding: 'skating',
+  rollerblading: 'skating',
+  climbing: 'rock climbing',
+  bouldering: 'rock climbing',
+  photos: 'photography',
+  photo: 'photography',
+  paint: 'painting',
+  write: 'writing',
+  journal: 'journaling',
+  sing: 'singing',
+  cook: 'cooking',
+  bake: 'baking',
+  garden: 'gardening',
+  code: 'coding',
+  programming: 'coding',
+  speaking: 'public speaking',
+  languages: 'language learning',
+  'learn a language': 'language learning',
+  'bird watching': 'birdwatching',
+  birding: 'birdwatching',
+  kayak: 'kayaking',
+  canoeing: 'kayaking',
+  box: 'boxing',
+  pilate: 'pilates',
+};
 
 export const MAX_INTERESTS = 20;
 
@@ -39,6 +138,82 @@ export function normaliseActivity(input: string): string | null {
 /** "rock climbing" -> "Rock Climbing". */
 export function activityLabel(activity: string): string {
   return activity.replace(/(^|[ \-'])(\S)/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+}
+
+/** Number of single-character edits (insert, delete, change, swap two neighbours) between two strings. */
+export function editDistance(a: string, b: string): number {
+  if (a === b) return 0;
+  const al = a.length;
+  const bl = b.length;
+  if (!al || !bl) return Math.max(al, bl);
+  const d: number[][] = Array.from({ length: al + 1 }, (_, i) => [i, ...Array(bl).fill(0)]);
+  for (let j = 1; j <= bl; j++) d[0]![j] = j;
+  for (let i = 1; i <= al; i++) {
+    for (let j = 1; j <= bl; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i]![j] = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i]![j] = Math.min(d[i]![j]!, d[i - 2]![j - 2]! + 1);
+      }
+    }
+  }
+  return d[al]![bl]!;
+}
+
+/**
+ * How many typos a name of this length can have and still count as a misspelling of another:
+ * none for 1 to 3 letters (too short to tell), one for 4 to 8, two for longer names.
+ */
+function typoBudget(length: number): number {
+  return length <= 3 ? 0 : length <= 8 ? 1 : 2;
+}
+
+/**
+ * The known activity that `name` is most likely a misspelling of ("swiming" -> "swimming"), or null
+ * if it is already known or nothing is close. Short names must keep their first letter, which stops
+ * unrelated words from being merged. `maxTypos` can lower the budget for stricter callers.
+ */
+export function closestActivity(name: string, known: readonly string[], maxTypos = 2): string | null {
+  const n = normaliseActivity(name);
+  // Names that differ in a number are different things ("level 3", "level 4"), never typos.
+  if (!n || known.includes(n) || /\d/.test(n)) return null;
+  const budget = Math.min(typoBudget(n.length), maxTypos);
+  if (budget === 0) return null;
+  let best: { name: string; dist: number } | null = null;
+  for (const k of known) {
+    if (Math.abs(k.length - n.length) > budget) continue;
+    const dist = editDistance(n, k);
+    if (dist === 0 || dist > Math.min(budget, typoBudget(k.length))) continue;
+    if (n.length <= 5 && n[0] !== k[0]) continue;
+    if (!best || dist < best.dist) best = { name: k, dist };
+  }
+  return best?.name ?? null;
+}
+
+/**
+ * Whether what someone typed in a search box plausibly means `candidate`: it appears in it, it is an
+ * alias of it, or it is a word-for-word typo of it or of one of its words.
+ */
+export function activityMatches(query: string, candidate: string): boolean {
+  const q = normaliseActivity(query) ?? query.trim().toLowerCase();
+  if (!q) return false;
+  if (candidate.includes(q) || ACTIVITY_ALIASES[q] === candidate) return true;
+  const budget = typoBudget(q.length);
+  if (budget === 0) return false;
+  return [candidate, ...candidate.split(' ')].some(
+    (word) => Math.abs(word.length - q.length) <= budget && editDistance(q, word) <= budget,
+  );
+}
+
+/**
+ * Settles what someone typed into the activity we will store, without asking:
+ * their wording, then a known alias ("soccer" -> "football"). Misspellings are NOT changed here;
+ * ask first with `closestActivity`, or let the server fix near-certain ones.
+ */
+export function resolveActivityAlias(input: string): string | null {
+  const n = normaliseActivity(input);
+  if (!n) return null;
+  return ACTIVITY_ALIASES[n] ?? n;
 }
 
 /** Activities in use across the app, most popular first, for filters and pickers. */

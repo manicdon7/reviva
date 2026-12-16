@@ -7,6 +7,7 @@ import { conflict, notFound } from '../lib/errors.js';
 import { toUserQuest } from '../lib/mappers.js';
 import { istWeekStart } from '../lib/time.js';
 import { activity, oid, parse, trimmed } from '../lib/validate.js';
+import { canonicalActivity } from '../services/activities.js';
 import { assignWeek } from '../services/quests.js';
 
 const customBody = z.object({
@@ -58,7 +59,7 @@ export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
     await db.quests.insertOne({
       _id: questId,
       title: body.title,
-      activity: body.activity,
+      activity: await canonicalActivity(db, body.activity),
       type: 'weekly',
       difficulty: 1,
       description: '',
