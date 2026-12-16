@@ -20,7 +20,7 @@ async function main() {
   const app = await buildApp({
     config,
     db,
-    otp: config.twilio ? twilioOtp(config.twilio) : devOtp(db, lazyLog, config.devOtpCode),
+    otp: config.twilio ? twilioOtp(config.twilio, lazyLog) : devOtp(db, lazyLog, config.devOtpCode),
     tokens: tokenService(db, config.jwtSecret),
     hub: realtimeHub(),
     push: expoPush(db, lazyLog, config.expoAccessToken),

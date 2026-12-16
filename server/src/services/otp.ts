@@ -15,8 +15,14 @@ const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 30 * 1000;
 
+/** Twilio's reason (never the phone number) goes to the log, so a failed SMS can be diagnosed. */
+async function logTwilioError(log: FastifyBaseLogger, step: string, res: Response) {
+  const body = (await res.json().catch(() => ({}))) as { code?: number; message?: string };
+  log.error({ step, status: res.status, twilioCode: body.code, twilioMessage: body.message }, 'Twilio Verify failed');
+}
+
 /** Production: Twilio Verify sends the SMS and checks the code. */
-export function twilioOtp(cfg: NonNullable<Config['twilio']>): OtpService {
+export function twilioOtp(cfg: NonNullable<Config['twilio']>, log: FastifyBaseLogger): OtpService {
   const auth = `Basic ${Buffer.from(`${cfg.accountSid}:${cfg.authToken}`).toString('base64')}`;
   const base = `https://verify.twilio.com/v2/Services/${cfg.serviceSid}`;
   const post = (path: string, body: Record<string, string>) =>
@@ -31,12 +37,18 @@ export function twilioOtp(cfg: NonNullable<Config['twilio']>): OtpService {
       const res = await post('Verifications', { To: phone, Channel: 'sms' });
       if (res.status === 429)
         throw new HttpError(429, 'rate_limited', 'Too many codes. Wait a few minutes and try again.');
-      if (!res.ok) throw new HttpError(502, 'sms_failed', 'We could not send the code. Try again.');
+      if (!res.ok) {
+        await logTwilioError(log, 'send', res);
+        throw new HttpError(502, 'sms_failed', 'We could not send the code. Try again.');
+      }
     },
     async check(phone, code) {
       const res = await post('VerificationCheck', { To: phone, Code: code });
       if (res.status === 404) return false; // expired or already used
-      if (!res.ok) throw new HttpError(502, 'sms_failed', 'We could not check the code. Try again.');
+      if (!res.ok) {
+        await logTwilioError(log, 'check', res);
+        throw new HttpError(502, 'sms_failed', 'We could not check the code. Try again.');
+      }
       const body = (await res.json()) as { status?: string };
       return body.status === 'approved';
     },
