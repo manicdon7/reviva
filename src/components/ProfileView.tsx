@@ -84,6 +84,11 @@ export function ProfileView({
           <T v="name">{p.name || 'Reviva member'}</T>
           {p.verified ? <Icon name="shield-check" size={14} color="accentText" label="Verified" /> : null}
         </View>
+        {p.username ? (
+          <T v="caption" color="inkMuted">
+            {`@${p.username}`}
+          </T>
+        ) : null}
         {p.bio ? (
           <T v="body-sm" style={styles.bioText}>
             {p.bio}

@@ -34,6 +34,7 @@ describe('any activity', () => {
       url: '/v1/me/onboarding',
       headers: u.auth,
       payload: {
+        username: `user${Math.random().toString(36).slice(2, 8)}`,
         name: 'Many Hobbies',
         interests: [...many, { activity: 'Hobby  Number 0', skillLevel: 'advanced' }],
         goal: { title: 'Try everything once', category: 'hobby number 3' },
@@ -62,6 +63,7 @@ describe('any activity', () => {
         url: '/v1/me/onboarding',
         headers: u.auth,
         payload: {
+          username: `user${Math.random().toString(36).slice(2, 8)}`,
           name: 'Test',
           interests: [{ activity: bad, skillLevel: 'beginner' }],
           goal: { title: 'Anything goes', category: 'running' },

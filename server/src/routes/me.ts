@@ -10,11 +10,13 @@ import { activity, coords, objectIdString, parse, trimmed } from '../lib/validat
 import { MAX_INTERESTS } from '../../../shared/api.js';
 import { canonicalActivities, canonicalActivity } from '../services/activities.js';
 import { assignWeek } from '../services/quests.js';
+import { checkUsername, isDuplicateKey, requireUsername, usernameTaken } from '../services/usernames.js';
 
 const interest = z.object({ activity, skillLevel: z.enum(['beginner', 'intermediate', 'advanced']) });
 
 const onboardingBody = z.object({
   name: trimmed(2, 40),
+  username: z.string().max(40),
   interests: z.array(interest).min(1).max(MAX_INTERESTS),
   goal: z.object({ title: trimmed(3, 120), category: activity }),
   neverTried: trimmed(0, 120).nullable(),
@@ -29,6 +31,8 @@ const unique = <T extends { activity: string }>(items: T[]) => [...new Map(items
 const updateBody = z
   .object({
     name: trimmed(2, 40).optional(),
+    username: z.string().max(40).optional(),
+    city: trimmed(2, 40).optional(),
     bio: trimmed(0, 160).nullable().optional(),
     avatarMediaId: objectIdString.optional(),
   })
@@ -50,6 +54,8 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
     const body = parse(updateBody, req.body);
     const set: Record<string, unknown> = {};
     if (body.name !== undefined) set.name = body.name;
+    if (body.city !== undefined) set.city = body.city;
+    if (body.username !== undefined) set.username = requireUsername(body.username);
     if (body.bio !== undefined) set.bio = body.bio || null;
     if (body.avatarMediaId) {
       const mediaId = new ObjectId(body.avatarMediaId);
@@ -57,19 +63,35 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
       if (!file) throw badRequest('Upload the photo first.');
       set.avatarMediaId = mediaId;
     }
-    if (Object.keys(set).length) await db.users.updateOne({ _id: req.userId }, { $set: set });
+    if (Object.keys(set).length) {
+      try {
+        await db.users.updateOne({ _id: req.userId }, { $set: set });
+      } catch (e) {
+        throw isDuplicateKey(e) ? usernameTaken() : e;
+      }
+    }
     return loadMe(req.userId);
   });
+
+  /** Live "is this free?" check while someone types a username. */
+  app.get<{ Params: { name: string } }>('/usernames/:name', async (req) =>
+    checkUsername(db, req.params.name, req.userId),
+  );
 
   app.post('/me/onboarding', async (req) => {
     const body = parse(onboardingBody, req.body);
     const interests = unique(await canonicalActivities(db, body.interests));
     const goalCategory = await canonicalActivity(db, body.goal.category);
+    const username = requireUsername(body.username);
 
-    await db.users.updateOne(
-      { _id: req.userId },
-      { $set: { name: body.name, interests, neverTried: body.neverTried || null, onboarded: true } },
-    );
+    try {
+      await db.users.updateOne(
+        { _id: req.userId },
+        { $set: { name: body.name, username, interests, neverTried: body.neverTried || null, onboarded: true } },
+      );
+    } catch (e) {
+      throw isDuplicateKey(e) ? usernameTaken() : e;
+    }
     // One main goal: retire the old one before adding the new one (a unique index enforces this).
     await db.goals.updateMany({ userId: req.userId, status: 'active' }, { $set: { status: 'dropped' } });
     await db.goals.insertOne({

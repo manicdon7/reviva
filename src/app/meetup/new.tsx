@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActivityPicker } from '@/components/ActivityPicker';
@@ -7,7 +7,7 @@ import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { createMeetup, suggestVenues } from '@/lib/api';
+import { createMeetup, getMeetup, suggestVenues, updateMeetup } from '@/lib/api';
 import { activityLabel, type Activity } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
@@ -43,6 +43,8 @@ function hourLabel(h: number) {
 }
 
 export default function NewMeetup() {
+  const { edit: editId } = useLocalSearchParams<{ edit?: string }>();
+  const editing = !!editId;
   const router = useRouter();
   const { me } = useAuth();
   const [activity, setActivity] = useState<Activity>(me?.goal?.category ?? me?.interests[0]?.activity ?? 'badminton');
@@ -60,6 +62,36 @@ export default function NewMeetup() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
+  const [timeTouched, setTimeTouched] = useState(false);
+  const [placeTouched, setPlaceTouched] = useState(false);
+  const [going, setGoing] = useState(0);
+
+  // Editing: start from what the meetup says now. Time and place are only sent if they are changed.
+  useEffect(() => {
+    if (!editId) return;
+    getMeetup(editId)
+      .then((m) => {
+        setActivity(m.activity);
+        setTitle(m.title);
+        setCustomPlace(m.placeName);
+        setMax(m.maxPeople);
+        setNotes(m.notes ?? '');
+        setBeginner(m.beginnerFriendly);
+        setWomen(m.womenOnly);
+        setGoing(m.going);
+        const ist = (d: Date) => new Date(d.getTime() + 5.5 * 3600_000);
+        const startsAt = ist(new Date(m.startsAt));
+        const today = ist(new Date());
+        const days = Math.round(
+          (Date.UTC(startsAt.getUTCFullYear(), startsAt.getUTCMonth(), startsAt.getUTCDate()) -
+            Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())) /
+            86_400_000,
+        );
+        setDay(Math.max(0, Math.min(6, days)));
+        setHour(startsAt.getUTCHours());
+      })
+      .catch((e) => setError(errorText(e)));
+  }, [editId]);
 
   useEffect(() => {
     getCoords(false)
@@ -79,10 +111,24 @@ export default function NewMeetup() {
     const place = venue?.name ?? customPlace.trim();
     if (title.trim().length < 3) return setError('Add a title, like "Doubles at Nehru Stadium".');
     if (!place) return setError('Pick a public place or type one.');
-    if (past) return setError('Pick a time in the future.');
+    if (past && (!editing || timeTouched)) return setError('Pick a time in the future.');
     setBusy(true);
     setError(null);
     try {
+      if (editing) {
+        await updateMeetup(editId!, {
+          title: title.trim(),
+          maxPeople: max,
+          notes: notes.trim() || null,
+          beginnerFriendly: beginner,
+          womenOnly: women,
+          ...(timeTouched ? { startsAt: startsAt.toISOString() } : {}),
+          ...(placeTouched ? { placeName: place, location: venue?.location ?? coords } : {}),
+        });
+        if (timeTouched) await scheduleMeetupReminder(editId!, title.trim(), place, startsAt).catch(() => {});
+        router.back();
+        return;
+      }
       const id = await createMeetup({
         activity,
         title: title.trim(),
@@ -107,20 +153,22 @@ export default function NewMeetup() {
       edges={['top', 'bottom']}
       footer={
         <Button block onPress={save} loading={busy}>
-          Create meetup
+          {editing ? 'Save changes' : 'Create meetup'}
         </Button>
       }
-      header={<Header title="Host a meetup" back />}
+      header={<Header title={editing ? 'Edit meetup' : 'Host a meetup'} back />}
     >
-      <Section title="Activity">
-        <ActivityPicker
-          selected={[activity]}
-          onToggle={(a) => {
-            setActivity(a);
-            setVenue(null);
-          }}
-        />
-      </Section>
+      {editing ? null : (
+        <Section title="Activity">
+          <ActivityPicker
+            selected={[activity]}
+            onToggle={(a) => {
+              setActivity(a);
+              setVenue(null);
+            }}
+          />
+        </Section>
+      )}
 
       <Field
         label="Title"
@@ -149,6 +197,7 @@ export default function NewMeetup() {
               onPress={() => {
                 setVenue(v);
                 setCustomPlace('');
+                setPlaceTouched(true);
               }}
             >
               {`${v.name} · ${v.distanceKm} km`}
@@ -160,6 +209,7 @@ export default function NewMeetup() {
           value={customPlace}
           onChangeText={(t) => {
             setCustomPlace(t);
+            setPlaceTouched(true);
             if (t) setVenue(null);
           }}
           maxLength={80}
@@ -170,14 +220,28 @@ export default function NewMeetup() {
       <Section title="When">
         <View style={styles.row}>
           {[0, 1, 2, 3, 4, 5, 6].map((d) => (
-            <Chip key={d} selected={day === d} onPress={() => setDay(d)}>
+            <Chip
+              key={d}
+              selected={day === d}
+              onPress={() => {
+                setDay(d);
+                setTimeTouched(true);
+              }}
+            >
               {dayLabel(d)}
             </Chip>
           ))}
         </View>
         <View style={styles.row}>
-          {HOURS.map((h) => (
-            <Chip key={h} selected={hour === h} onPress={() => setHour(h)}>
+          {(HOURS.includes(hour) ? HOURS : [...HOURS, hour].sort((a, b) => a - b)).map((h) => (
+            <Chip
+              key={h}
+              selected={hour === h}
+              onPress={() => {
+                setHour(h);
+                setTimeTouched(true);
+              }}
+            >
               {hourLabel(h)}
             </Chip>
           ))}
@@ -187,11 +251,13 @@ export default function NewMeetup() {
 
       <Section title="How many people, including you">
         <View style={styles.row}>
-          {[2, 4, 6, 8, 12].map((n) => (
-            <Chip key={n} selected={max === n} onPress={() => setMax(n)}>
-              {String(n)}
-            </Chip>
-          ))}
+          {[2, 4, 6, 8, 12]
+            .filter((n) => n >= going)
+            .map((n) => (
+              <Chip key={n} selected={max === n} onPress={() => setMax(n)}>
+                {String(n)}
+              </Chip>
+            ))}
         </View>
       </Section>
 

@@ -26,7 +26,12 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
   const respected = post.myReactions.includes('respect');
   const respectCount = post.reactions.respect;
   const quest = post.questTitle ?? activityLabel(post.activity);
-  const meta = [timeAgo(post.createdAt), post.distanceKm != null ? `${post.distanceKm} km away` : null]
+  const meta = [
+    timeAgo(post.createdAt),
+    post.editedAt ? 'edited' : null,
+    post.visibility === 'private' ? 'only you' : null,
+    post.distanceKm != null ? `${post.distanceKm} km away` : null,
+  ]
     .filter(Boolean)
     .join(' · ');
 

@@ -97,6 +97,7 @@ describe('spelling mistakes on the server', () => {
       url: '/v1/me/onboarding',
       headers: u.auth,
       payload: {
+        username: `user${Math.random().toString(36).slice(2, 8)}`,
         name: 'Typo Person',
         interests: [{ activity: 'kite flyin', skillLevel: 'beginner' }],
         goal: { title: 'Fly higher', category: 'kite flyng' },

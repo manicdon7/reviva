@@ -17,6 +17,7 @@ export type UserDoc = {
   _id: ObjectId;
   phone: string;
   name: string;
+  username?: string; // unique, lowercase; missing on accounts made before usernames existed
   bio: string | null;
   avatarMediaId: ObjectId | null;
   city: string;
@@ -76,12 +77,21 @@ export type PostDoc = {
   location: GeoPoint | null;
   reactionCounts: Record<ReactionType, number>;
   commentCount: number;
+  counted?: boolean; // false when this post did not move quest progress (the quest was already complete)
+  editedAt?: Date | null;
   createdAt: Date;
 };
 
 export type ReactionDoc = { _id: ObjectId; postId: ObjectId; userId: ObjectId; type: ReactionType; createdAt: Date };
 export type SaveDoc = { _id: ObjectId; userId: ObjectId; postId: ObjectId; createdAt: Date };
-export type CommentDoc = { _id: ObjectId; postId: ObjectId; userId: ObjectId; body: string; createdAt: Date };
+export type CommentDoc = {
+  _id: ObjectId;
+  postId: ObjectId;
+  userId: ObjectId;
+  body: string;
+  createdAt: Date;
+  editedAt?: Date | null;
+};
 
 export type ConversationDoc = {
   _id: ObjectId;
@@ -94,7 +104,14 @@ export type ConversationDoc = {
   createdAt: Date;
 };
 
-export type MessageDoc = { _id: ObjectId; conversationId: ObjectId; senderId: ObjectId; body: string; sentAt: Date };
+export type MessageDoc = {
+  _id: ObjectId;
+  conversationId: ObjectId;
+  senderId: ObjectId;
+  body: string;
+  sentAt: Date;
+  editedAt?: Date | null;
+};
 
 export type MeetupDoc = {
   _id: ObjectId;
@@ -181,6 +198,7 @@ export async function connectDatabase(uri: string, dbName: string): Promise<Data
 export async function ensureIndexes(d: Collections) {
   await Promise.all([
     d.users.createIndex({ phone: 1 }, { unique: true }),
+    d.users.createIndex({ username: 1 }, { unique: true, partialFilterExpression: { username: { $type: 'string' } } }),
     d.users.createIndex({ location: '2dsphere' }, { sparse: true }),
     d.goals.createIndex({ userId: 1 }, { unique: true, partialFilterExpression: { status: 'active' } }),
     d.quests.createIndex({ type: 1, activity: 1, difficulty: 1 }),

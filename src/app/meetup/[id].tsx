@@ -91,9 +91,18 @@ export default function MeetupScreen() {
         m.cancelled || past ? null : (
           <View style={styles.footer}>
             {host ? (
-              <Button block variant="danger" icon="x" onPress={cancel}>
-                Cancel meetup
-              </Button>
+              <>
+                <Button
+                  block
+                  icon="edit"
+                  onPress={() => router.push({ pathname: '/meetup/new', params: { edit: m.id } })}
+                >
+                  Edit meetup
+                </Button>
+                <Button block variant="danger" icon="x" onPress={cancel}>
+                  Cancel meetup
+                </Button>
+              </>
             ) : (
               <Button
                 block

@@ -3,10 +3,13 @@ import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Share } from 'react-native';
 import { deletePost, setReaction, setSaved } from '@/lib/api';
+import { press, tap, warn } from '@/lib/haptics';
 import { activityLabel } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
+import { ActionSheet, type SheetAction } from './ActionSheet';
+import { EditPostSheet } from './EditPostSheet';
 import type { PostActions } from './PostCard';
 import { SafetySheet, type SafetyTarget } from './SafetySheet';
 
@@ -25,12 +28,15 @@ export function usePostActions({
   onBlocked?: () => void;
 }) {
   const router = useRouter();
-  const { me } = useAuth();
+  const { me, refreshMe } = useAuth();
   const [safety, setSafety] = useState<SafetyTarget | null>(null);
+  const [menu, setMenu] = useState<{ post: FeedPost; actions: SheetAction[] } | null>(null);
+  const [editing, setEditing] = useState<FeedPost | null>(null);
 
   const respect = useCallback(
     async (p: FeedPost) => {
       const on = !p.myReactions.includes('respect');
+      tap();
       const flip = (x: FeedPost, add: boolean): FeedPost => ({
         ...x,
         reactions: { ...x.reactions, respect: Math.max(0, x.reactions.respect + (add ? 1 : -1)) },
@@ -69,27 +75,43 @@ export function usePostActions({
     }).catch(() => {});
   }, []);
 
-  const more = useCallback(
+  const remove = useCallback(
     async (p: FeedPost) => {
-      if (p.author.id !== me?.id) {
-        setSafety({ type: 'post', id: p.id, userId: p.author.id, userName: p.author.name || 'this person' });
-        return;
-      }
       const yes = await confirm({
         title: 'Delete this post?',
-        message: 'The photo and its comments are removed. Your quest progress stays.',
+        message: 'The photo and its comments go. The streak day and quest progress it added are taken back too.',
         confirmLabel: 'Delete',
         destructive: true,
       });
       if (!yes) return;
       try {
         await deletePost(p.id);
+        warn();
         onRemoved?.(p.id);
+        void refreshMe(); // streak and counts on your profile update straight away
       } catch (e) {
         notify('Could not delete the post', errorText(e));
       }
     },
-    [me, onRemoved],
+    [onRemoved, refreshMe],
+  );
+
+  const more = useCallback(
+    async (p: FeedPost) => {
+      if (p.author.id !== me?.id) {
+        setSafety({ type: 'post', id: p.id, userId: p.author.id, userName: p.author.name || 'this person' });
+        return;
+      }
+      press();
+      setMenu({
+        post: p,
+        actions: [
+          { label: 'Edit post', icon: 'edit', onPress: () => setEditing(p) },
+          { label: 'Delete post', icon: 'trash', destructive: true, onPress: () => void remove(p) },
+        ],
+      });
+    },
+    [me, remove],
   );
 
   const actionsFor = useCallback(
@@ -105,6 +127,16 @@ export function usePostActions({
     [router, respect, save, share, more],
   );
 
-  const sheet = <SafetySheet target={safety} onClose={() => setSafety(null)} onBlocked={onBlocked} />;
+  const sheet = (
+    <>
+      <SafetySheet target={safety} onClose={() => setSafety(null)} onBlocked={onBlocked} />
+      <ActionSheet title="Your post" actions={menu?.actions ?? null} onClose={() => setMenu(null)} />
+      <EditPostSheet
+        post={editing}
+        onClose={() => setEditing(null)}
+        onSaved={(saved) => update(saved.id, (x) => ({ ...x, ...saved }))}
+      />
+    </>
+  );
   return { actionsFor, sheet };
 }

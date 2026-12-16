@@ -33,6 +33,7 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
     return {
       id: user._id.toHexString(),
       name: user.name,
+      username: user.username ?? null,
       avatarUrl: avatarUrl(user),
       bio: user.bio,
       city: user.city,

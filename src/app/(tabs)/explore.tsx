@@ -64,7 +64,7 @@ export default function Explore() {
       <View style={styles.column}>
         <Header title="Explore" />
         <View style={styles.pad}>
-          <SearchField value={query} onChangeText={setQuery} placeholder="Search people and activities" />
+          <SearchField value={query} onChangeText={setQuery} placeholder="Search people by @username" />
         </View>
         {!searching ? (
           <ActivityFilter
@@ -123,7 +123,7 @@ export default function Explore() {
           }
           ListEmptyComponent={
             results && !results.activities.length ? (
-              <EmptyState icon="search" title="No one found." body="Try another name or activity." />
+              <EmptyState icon="search" title="No one found." body="Check the username, or try part of it." />
             ) : undefined
           }
           renderItem={({ item }) => (
@@ -138,9 +138,9 @@ export default function Explore() {
             >
               <Avatar name={item.name} uri={item.avatarUrl} size={44} />
               <View style={styles.flex}>
-                <T v="name">{item.name || 'Reviva member'}</T>
+                <T v="name">{item.username ? `@${item.username}` : item.name || 'Reviva member'}</T>
                 <T v="body-sm" color="inkMuted">
-                  {item.city}
+                  {[item.username ? item.name : null, item.city].filter(Boolean).join(' · ')}
                 </T>
               </View>
             </Pressable>

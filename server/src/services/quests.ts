@@ -142,7 +142,7 @@ export async function logProgress(
   userId: ObjectId,
   userQuestId: ObjectId,
   now: Date,
-): Promise<QuestProgress> {
+): Promise<QuestProgress & { counted: boolean }> {
   const uq = await db.userQuests.findOne({ _id: userQuestId, userId });
   if (!uq || uq.status === 'skipped') throw notFound('This quest');
   const quest = await db.quests.findOne({ _id: uq.questId });
@@ -150,6 +150,7 @@ export async function logProgress(
   const target = quest.targetCount;
 
   let updated = uq;
+  let counted = false;
   if (uq.status !== 'completed') {
     // Increment only while below target; completing sets status and time in the same write.
     const result = await db.userQuests.findOneAndUpdate(
@@ -170,6 +171,7 @@ export async function logProgress(
       ],
       { returnDocument: 'after' },
     );
+    counted = result !== null;
     updated = result ?? (await db.userQuests.findOne({ _id: uq._id })) ?? uq;
   }
 
@@ -194,5 +196,56 @@ export async function logProgress(
     target,
     streak: user?.streak.current ?? 0,
     longest: user?.streak.longest ?? 0,
+    counted,
   };
+}
+
+/** Streak figures from the days someone posted (India dates, newest last). */
+export function streakFromDays(days: string[], now: Date): { current: number; longest: number; last: string | null } {
+  const unique = [...new Set(days)].sort();
+  if (unique.length === 0) return { current: 0, longest: 0, last: null };
+  const dayNumber = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / 86_400_000);
+  let longest = 1;
+  let run = 1;
+  for (let i = 1; i < unique.length; i++) {
+    run = dayNumber(unique[i]!) - dayNumber(unique[i - 1]!) === 1 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+  }
+  const last = unique[unique.length - 1]!;
+  // The streak is alive if the last post was today or yesterday; the run is the one ending there.
+  const alive = last === istDate(now) || last === istYesterday(now);
+  return { current: alive ? run : 0, longest, last };
+}
+
+/**
+ * Takes a deleted post back out of the numbers it moved: quest progress (and completion) and the streak.
+ * The streak is rebuilt from the posts that remain, so it can never be left higher than the evidence.
+ */
+export async function undoPostProgress(
+  db: Collections,
+  post: { userId: ObjectId; userQuestId: ObjectId; counted?: boolean },
+  now: Date,
+) {
+  if (post.counted !== false) {
+    const uq = await db.userQuests.findOne({ _id: post.userQuestId, userId: post.userId });
+    if (uq && uq.progress > 0) {
+      const quest = await db.quests.findOne({ _id: uq.questId });
+      const progress = uq.progress - 1;
+      const stillDone = !!quest && progress >= quest.targetCount;
+      await db.userQuests.updateOne(
+        { _id: uq._id },
+        {
+          $set: {
+            progress,
+            ...(uq.status === 'completed' && !stillDone ? { status: 'active', completedAt: null } : {}),
+          },
+        },
+      );
+    }
+  }
+  const dates = (await db.posts.find({ userId: post.userId }, { projection: { createdAt: 1 } }).toArray()).map((p) =>
+    istDate(p.createdAt),
+  );
+  const { current, longest, last } = streakFromDays(dates, now);
+  await db.users.updateOne({ _id: post.userId }, { $set: { streak: { current, longest, lastCompletedOn: last } } });
 }

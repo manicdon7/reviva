@@ -156,7 +156,7 @@ export async function request<T>(path: string, opts: Options = {}): Promise<T> {
   const method = opts.method ?? (opts.body !== undefined || opts.blob ? 'POST' : 'GET');
   // Safe to repeat if the connection drops: reads, idempotent writes, and photo uploads (a repeat
   // at worst stores an unused copy). Other writes are only repeated when the proxy never passed them on.
-  const repeatable = method === 'GET' || method === 'PUT' || method === 'DELETE' || !!opts.blob;
+  const repeatable = method === 'GET' || method === 'PUT' || method === 'PATCH' || method === 'DELETE' || !!opts.blob;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   const send = () => {

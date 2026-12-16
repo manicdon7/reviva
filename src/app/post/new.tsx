@@ -9,8 +9,8 @@ import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { createPost, getThisWeek, getUserQuest } from '@/lib/api';
 import { activityIcon, FEELINGS } from '@/lib/activities';
-import { useMe } from '@/lib/auth';
-import { notify } from '@/lib/confirm';
+import { useAuth } from '@/lib/auth';
+import { useCelebrate } from '@/lib/celebrate';
 import { errorText } from '@/lib/format';
 import { getCoords } from '@/lib/location';
 import { compressAndUpload, pickPhoto } from '@/lib/media';
@@ -19,7 +19,9 @@ import { radius, space, useTheme } from '@/theme';
 
 export default function NewPost() {
   const { uq: uqId } = useLocalSearchParams<{ uq: string }>();
-  const me = useMe();
+  const { me: profile, refreshMe } = useAuth();
+  const me = profile?.id ?? null;
+  const celebrate = useCelebrate();
   const router = useRouter();
   const { c } = useTheme();
   const [uq, setUq] = useState<UserQuest | null>(null);
@@ -78,13 +80,14 @@ export default function NewPost() {
         location: coords,
       });
       router.dismissTo('/');
-      if (progress) {
-        const msg =
-          progress.status === 'completed'
-            ? `Quest done. Streak: ${progress.streak} ${progress.streak === 1 ? 'day' : 'days'}.`
-            : `${progress.progress} of ${progress.target} done. Streak: ${progress.streak} ${progress.streak === 1 ? 'day' : 'days'}.`;
-        notify('Posted', msg);
-      }
+      void refreshMe(); // the streak on your profile moves straight away
+      if (progress)
+        celebrate({
+          title: uq.quest.title,
+          progress: { done: progress.progress, target: progress.target },
+          streak: progress.streak,
+          completed: progress.status === 'completed',
+        });
     } catch (e) {
       setError(errorText(e));
       setBusy(false);

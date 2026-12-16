@@ -23,6 +23,10 @@ import type {
   ReactionType,
   ReportTarget,
   UpdateMeRequest,
+  UpdateMeetupRequest,
+  UpdatePostRequest,
+  UpdateQuestRequest,
+  UsernameCheck,
   UserQuest,
   Venue,
   VerifyResponse,
@@ -53,6 +57,8 @@ export const updateMe = (patch: UpdateMeRequest) => request<Me>('/me', { method:
 export const completeOnboarding = (body: OnboardingRequest) => request<Me>('/me/onboarding', { body });
 export const updateInterests = (body: UpdateInterestsRequest) => request<Me>('/me/interests', { method: 'PUT', body });
 export const updateGoal = (body: UpdateGoalRequest) => request<Me>('/me/goal', { method: 'PUT', body });
+export const checkUsername = (name: string) =>
+  request<UsernameCheck>(`/usernames/${encodeURIComponent(name.trim().replace(/^@+/, '') || '_')}`);
 export const getActivities = () => request<ActivityInfo[]>('/activities');
 export const setMyLocation = (c: Coords) => request<void>('/me/location', { method: 'PUT', body: c });
 export const savePushToken = (token: string) => request<void>('/me/push-tokens', { body: { token } });
@@ -63,6 +69,9 @@ export const getThisWeek = () => request<UserQuest[]>('/quests/week');
 export const getUserQuest = (id: string) => request<UserQuest>(`/user-quests/${id}`);
 export const acceptQuest = (id: string) => request<UserQuest>(`/user-quests/${id}/accept`, { method: 'POST' });
 export const skipQuest = (id: string) => request<UserQuest[]>(`/user-quests/${id}/skip`, { method: 'POST' });
+export const updateQuest = (id: string, body: UpdateQuestRequest) =>
+  request<UserQuest>(`/user-quests/${id}`, { method: 'PATCH', body });
+export const deleteQuest = (id: string) => request<void>(`/user-quests/${id}`, { method: 'DELETE' });
 export const addCustomQuest = (title: string, activity: Activity, targetCount: number) =>
   request<UserQuest>('/user-quests', { body: { title, activity, targetCount } });
 
@@ -95,11 +104,17 @@ export const getSaved = () => request<FeedPost[]>('/me/saved');
 export const search = (q: string) => request<SearchResult>('/search', { query: { q } });
 export const getActivityInbox = () => request<ActivityItem[]>('/activity');
 export const deletePost = (id: string) => request<void>(`/posts/${id}`, { method: 'DELETE' });
+export const editPost = (id: string, body: UpdatePostRequest) =>
+  request<FeedPost>(`/posts/${id}`, { method: 'PATCH', body });
 export const setReaction = (postId: string, type: ReactionType, on: boolean) =>
   request<void>(`/posts/${postId}/reactions/${type}`, { method: on ? 'PUT' : 'DELETE' });
 export const getComments = (postId: string) => request<Comment[]>(`/posts/${postId}/comments`);
 export const addComment = (postId: string, body: string) =>
   request<void>(`/posts/${postId}/comments`, { body: { body } });
+
+export const editComment = (id: string, body: string) =>
+  request<void>(`/comments/${id}`, { method: 'PATCH', body: { body } });
+export const deleteComment = (id: string) => request<void>(`/comments/${id}`, { method: 'DELETE' });
 
 // --- People and chat --------------------------------------------------------
 
@@ -111,6 +126,9 @@ export const getConversation = (id: string) => request<Pick<Conversation, 'id' |
 export const getMessages = (id: string) => request<Message[]>(`/conversations/${id}/messages`);
 export const sendMessage = (id: string, body: string) =>
   request<Message>(`/conversations/${id}/messages`, { body: { body } });
+export const editMessage = (id: string, body: string) =>
+  request<Message>(`/messages/${id}`, { method: 'PATCH', body: { body } });
+export const deleteMessage = (id: string) => request<void>(`/messages/${id}`, { method: 'DELETE' });
 export const markRead = (id: string) => request<void>(`/conversations/${id}/read`, { method: 'POST' });
 
 // --- Meetups ----------------------------------------------------------------
@@ -120,6 +138,8 @@ export const nearbyMeetups = (activity?: Activity | null) =>
 export const getMeetup = (id: string) => request<MeetupDetail>(`/meetups/${id}`);
 export const createMeetup = async (body: CreateMeetupRequest) =>
   (await request<{ id: string }>('/meetups', { body })).id;
+export const updateMeetup = (id: string, body: UpdateMeetupRequest) =>
+  request<MeetupDetail>(`/meetups/${id}`, { method: 'PATCH', body });
 export const joinMeetup = (id: string) => request<void>(`/meetups/${id}/join`, { method: 'POST' });
 export const leaveMeetup = (id: string) => request<void>(`/meetups/${id}/leave`, { method: 'POST' });
 export const cancelMeetup = (id: string) => request<void>(`/meetups/${id}/cancel`, { method: 'POST' });

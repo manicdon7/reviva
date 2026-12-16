@@ -20,19 +20,27 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
   app.get('/search', async (req): Promise<SearchResult> => {
     const { q } = parse(z.object({ q: z.string().trim().min(1).max(40) }), req.query);
-    const pattern = new RegExp(escapeRegex(q), 'i');
+    const handle = q.replace(/^@+/, '');
+    const pattern = new RegExp(escapeRegex(handle || q), 'i');
     const blocked = await blockedIds(db, req.userId);
 
     const [people, followed] = await Promise.all([
       db.users
         .find(
-          { name: pattern, onboarded: true, _id: { $nin: [...blocked, req.userId] } },
-          { projection: { name: 1, avatarMediaId: 1, city: 1 } },
+          { $or: [{ username: pattern }, { name: pattern }], onboarded: true, _id: { $nin: [...blocked, req.userId] } },
+          { projection: { name: 1, username: 1, avatarMediaId: 1, city: 1 } },
         )
-        .limit(20)
+        .limit(40)
         .toArray(),
       db.users.distinct('interests.activity') as Promise<string[]>,
     ]);
+
+    // A username that starts with what was typed comes first, then other usernames, then names.
+    const lead = (handle || q).toLowerCase();
+    const rank = (u: { username?: string; name: string }) =>
+      u.username === lead ? 0 : u.username?.startsWith(lead) ? 1 : u.username?.includes(lead) ? 2 : 3;
+    people.sort((a, b) => rank(a) - rank(b) || (a.username ?? a.name).localeCompare(b.username ?? b.name));
+    people.splice(20);
 
     // Activities: contains the text, an alias, or a likely typo ("swiming"). Exact starts first.
     const needle = normaliseActivity(q) ?? q.toLowerCase();
@@ -52,17 +60,17 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
       const near = await db.users
         .find(
           {
-            name: new RegExp(`^${first}`, 'i'),
+            $or: [{ name: new RegExp(`^${first}`, 'i') }, { username: new RegExp(`^${first}`, 'i') }],
             onboarded: true,
             _id: { $nin: [...blocked, req.userId, ...people.map((p) => p._id)] },
           },
-          { projection: { name: 1, avatarMediaId: 1, city: 1 } },
+          { projection: { name: 1, username: 1, avatarMediaId: 1, city: 1 } },
         )
         .limit(300)
         .toArray();
       const budget = needle.length <= 3 ? 0 : needle.length <= 8 ? 1 : 2;
       const typoMatches = near.filter((u) =>
-        u.name
+        `${u.name} ${u.username ?? ''}`
           .toLowerCase()
           .split(/\s+/)
           .some(
@@ -74,7 +82,13 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
     }
 
     return {
-      people: people.map((p) => ({ id: p._id.toHexString(), name: p.name, avatarUrl: avatarUrl(p), city: p.city })),
+      people: people.map((p) => ({
+        id: p._id.toHexString(),
+        name: p.name,
+        username: p.username ?? null,
+        avatarUrl: avatarUrl(p),
+        city: p.city,
+      })),
       activities,
     };
   });

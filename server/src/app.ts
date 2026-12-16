@@ -18,6 +18,7 @@ import { postRoutes } from './routes/posts.js';
 import { questRoutes } from './routes/quests.js';
 import { safetyRoutes } from './routes/safety.js';
 import { userRoutes } from './routes/users.js';
+import { webRoutes } from './web.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -87,6 +88,8 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
     await deps.db.db.command({ ping: 1 });
     return { ok: true };
   });
+
+  webRoutes(app, { apkUrl: deps.config.apkUrl, supportEmail: deps.config.supportEmail });
 
   await app.register(
     async (v1) => {

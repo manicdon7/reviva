@@ -26,6 +26,8 @@ const createBody = z.object({
   womenOnly: z.boolean(),
 });
 
+const updateBody = createBody.omit({ activity: true }).partial().strict();
+
 const listQuery = z.object({ activity: activity.optional() });
 const venueQuery = z.object({
   activity,
@@ -121,22 +123,25 @@ export async function meetupRoutes(app: FastifyInstance, { db, push, clock }: De
     return reply.status(201).send({ id: id.toHexString() });
   });
 
-  app.get<{ Params: { id: string } }>('/meetups/:id', async (req): Promise<MeetupDetail> => {
-    const id = oid(req.params.id, 'This meetup');
+  async function detail(me: ObjectId, id: ObjectId): Promise<MeetupDetail> {
     const [m] = await db.meetups.aggregate<Row>([{ $match: { _id: id } }, ...hostLookup]).toArray();
-    if (!m || (await isBlocked(db, req.userId, m.hostId))) throw notFound('This meetup');
+    if (!m || (await isBlocked(db, me, m.hostId))) throw notFound('This meetup');
     const people = await db.users
       .find({ _id: { $in: m.attendees } }, { projection: { name: 1, avatarMediaId: 1 } })
       .toArray();
     return {
-      ...toSummary(m, req.userId),
+      ...toSummary(m, me),
       notes: m.notes,
       attendees: m.attendees
         .map((a) => people.find((p) => p._id.equals(a)))
         .filter((p) => !!p)
         .map((p) => ({ id: p._id.toHexString(), name: p.name, avatarUrl: avatarUrl(p) })),
     };
-  });
+  }
+
+  app.get<{ Params: { id: string } }>('/meetups/:id', async (req) =>
+    detail(req.userId, oid(req.params.id, 'This meetup')),
+  );
 
   /** Atomic: the capacity check and the join are one write, so a meetup can never overfill. */
   app.post<{ Params: { id: string } }>('/meetups/:id/join', async (req, reply) => {
@@ -179,6 +184,48 @@ export async function meetupRoutes(app: FastifyInstance, { db, push, clock }: De
     if (m.hostId.equals(req.userId)) throw conflict('Hosts cancel the meetup instead of leaving.');
     await db.meetups.updateOne({ _id: id }, { $pull: { attendees: req.userId } });
     return reply.status(204).send();
+  });
+
+  /** The host can change details any time before it starts. Everyone going gets a nudge if the time or place moved. */
+  app.patch<{ Params: { id: string } }>('/meetups/:id', async (req): Promise<MeetupDetail> => {
+    const id = oid(req.params.id, 'This meetup');
+    const body = parse(updateBody, req.body);
+    const m = await db.meetups.findOne({ _id: id, hostId: req.userId });
+    if (!m) throw notFound('This meetup');
+    if (m.cancelled) throw gone('This meetup is no longer on.');
+    if (m.startsAt <= clock()) throw conflict('This meetup has already started.', 'started');
+
+    const set: Partial<MeetupDoc> = {};
+    if (body.title !== undefined) set.title = body.title;
+    if (body.placeName !== undefined) set.placeName = body.placeName;
+    if (body.location !== undefined) set.location = toPoint(body.location, false);
+    if (body.notes !== undefined) set.notes = body.notes || null;
+    if (body.beginnerFriendly !== undefined) set.beginnerFriendly = body.beginnerFriendly;
+    if (body.womenOnly !== undefined) set.womenOnly = body.womenOnly;
+    if (body.startsAt !== undefined) {
+      const startsAt = new Date(body.startsAt);
+      if (startsAt <= clock()) throw conflict('Pick a time in the future.', 'in_past');
+      set.startsAt = startsAt;
+    }
+    if (body.maxPeople !== undefined) {
+      if (body.maxPeople < m.attendees.length)
+        throw conflict(`${m.attendees.length} people are already going, so the limit cannot be lower.`, 'too_small');
+      set.maxPeople = body.maxPeople;
+    }
+    if (Object.keys(set).length) await db.meetups.updateOne({ _id: id, hostId: req.userId }, { $set: set });
+
+    const moved = body.startsAt !== undefined || body.placeName !== undefined || body.location !== undefined;
+    if (moved) {
+      for (const a of m.attendees) {
+        if (!a.equals(req.userId))
+          push.notify(a, {
+            title: 'Meetup updated',
+            body: `${body.title ?? m.title}: the time or place changed`,
+            data: { url: `/meetup/${id.toHexString()}` },
+          });
+      }
+    }
+    return detail(req.userId, id);
   });
 
   app.post<{ Params: { id: string } }>('/meetups/:id/cancel', async (req, reply) => {

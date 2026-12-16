@@ -16,6 +16,7 @@ export function toMe(u: UserDoc, goal: GoalDoc | null): Me {
     id: u._id.toHexString(),
     phone: u.phone,
     name: u.name,
+    username: u.username ?? null,
     avatarUrl: avatarUrl(u),
     bio: u.bio,
     city: u.city,

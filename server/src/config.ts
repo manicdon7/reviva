@@ -26,6 +26,9 @@ const schema = z
       .or(z.literal('')),
     EXPO_ACCESS_TOKEN: z.string().optional(),
     CORS_ORIGINS: z.string().optional(),
+    // Where the download page sends people (a public APK link). Defaults to public/release.json.
+    APK_URL: z.url().optional().or(z.literal('')),
+    SUPPORT_EMAIL: z.email().optional().or(z.literal('')),
   })
   .transform((env) => {
     const twilio =
@@ -55,6 +58,8 @@ const schema = z
             }
           : null,
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
+      apkUrl: env.APK_URL || null,
+      supportEmail: env.SUPPORT_EMAIL || null,
       // Web origins allowed to call the API, comma separated. The mobile app does not need this.
       corsOrigins: (env.CORS_ORIGINS ?? '')
         .split(',')

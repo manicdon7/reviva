@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { CelebrationProvider } from '@/lib/celebrate';
 import { onNotificationTap, setUpNotifications } from '@/lib/notifications';
 import { isConfigured } from '@/lib/config';
 import { warmUp } from '@/lib/http';
@@ -48,7 +49,8 @@ function Navigator() {
   const { ready, me } = useAuth();
   const { scheme, c } = useTheme();
   const signedIn = !!me;
-  const onboarded = !!me?.onboarded;
+  // Accounts made before usernames existed finish setup by choosing one (the onboarding screen handles it).
+  const onboarded = !!me?.onboarded && !!me.username;
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -71,30 +73,32 @@ function Navigator() {
 
   return (
     <UnreadProvider enabled={signedIn && onboarded}>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
-        <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="sign-in" />
-        </Stack.Protected>
-        <Stack.Protected guard={signedIn && !onboarded}>
-          <Stack.Screen name="onboarding" />
-        </Stack.Protected>
-        <Stack.Protected guard={signedIn && onboarded}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="quest/[id]" />
-          <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="post/[id]" />
-          <Stack.Screen name="user/[id]" />
-          <Stack.Screen name="chats/index" />
-          <Stack.Screen name="chats/[id]" />
-          <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="meetup/[id]" />
-          <Stack.Screen name="settings" />
-          <Stack.Screen name="privacy" />
-          <Stack.Screen name="activity" />
-        </Stack.Protected>
-      </Stack>
+      <CelebrationProvider>
+        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="sign-in" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && !onboarded}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected guard={signedIn && onboarded}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="quest/[id]" />
+            <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="post/[id]" />
+            <Stack.Screen name="user/[id]" />
+            <Stack.Screen name="chats/index" />
+            <Stack.Screen name="chats/[id]" />
+            <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="meetup/[id]" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="privacy" />
+            <Stack.Screen name="activity" />
+          </Stack.Protected>
+        </Stack>
+      </CelebrationProvider>
     </UnreadProvider>
   );
 }

@@ -5,6 +5,7 @@ import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ActivitiesEditor, GoalEditor } from '@/components/ProfileEditors';
 import { Field, Notice } from '@/components/Field';
+import { UsernameField, type UsernameState } from '@/components/UsernameField';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { deleteAccount, myBlocks, unblock, updateMe } from '@/lib/api';
@@ -27,6 +28,9 @@ export default function Settings() {
   const { me: profile, setMe, signOut } = useAuth();
   const { c } = useTheme();
   const [name, setName] = useState(profile?.name ?? '');
+  const [username, setUsername] = useState(profile?.username ?? '');
+  const [usernameState, setUsernameState] = useState<UsernameState>('empty');
+  const [city, setCity] = useState(profile?.city ?? '');
   const [bio, setBio] = useState(profile?.bio ?? '');
   const [blocks, setBlocks] = useState<BlockedUser[]>([]);
   const [busy, setBusy] = useState(false);
@@ -45,9 +49,12 @@ export default function Settings() {
 
   const save = async () => {
     if (name.trim().length < 2) return setMsg({ text: 'Add your name.', danger: true });
+    if (usernameState === 'taken' || usernameState === 'invalid' || usernameState === 'empty')
+      return setMsg({ text: 'Choose a username that is free.', danger: true });
+    if (city.trim().length < 2) return setMsg({ text: 'Add your city.', danger: true });
     setBusy(true);
     try {
-      setMe(await updateMe({ name: name.trim(), bio: bio.trim() || null }));
+      setMe(await updateMe({ name: name.trim(), username, city: city.trim(), bio: bio.trim() || null }));
       setMsg({ text: 'Saved.' });
     } catch (e) {
       setMsg({ text: errorText(e), danger: true });
@@ -116,6 +123,13 @@ export default function Settings() {
           </Button>
         </View>
         <Field label="Name" value={name} onChangeText={setName} maxLength={40} />
+        <UsernameField
+          value={username}
+          onChangeText={setUsername}
+          onState={setUsernameState}
+          current={profile?.username}
+        />
+        <Field label="City" value={city} onChangeText={setCity} maxLength={40} />
         <Field
           label="About you"
           placeholder="Morning swimmer, learning badminton."

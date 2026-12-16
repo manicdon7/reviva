@@ -8,7 +8,7 @@ import { badRequest, notFound } from '../lib/errors.js';
 import { metresToKm, toPoint } from '../lib/geo.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { activity, coords, objectIdString, oid, parse, trimmed } from '../lib/validate.js';
-import { logProgress } from '../services/quests.js';
+import { logProgress, undoPostProgress } from '../services/quests.js';
 import { blockedIds } from '../services/safety.js';
 
 const NEARBY_METRES = 15_000;
@@ -32,7 +32,7 @@ const feedQuery = z.object({
 
 type FeedRow = PostDoc & {
   distance?: number;
-  author: { _id: ObjectId; name: string; avatarMediaId: ObjectId | null };
+  author: { _id: ObjectId; name: string; username?: string; avatarMediaId: ObjectId | null };
   questTitle: string | null;
   questCompleted: boolean;
   respectBy: string | null;
@@ -90,7 +90,7 @@ export async function queryFeed(
         localField: 'userId',
         foreignField: '_id',
         as: 'author',
-        pipeline: [{ $project: { name: 1, avatarMediaId: 1 } }],
+        pipeline: [{ $project: { name: 1, username: 1, avatarMediaId: 1 } }],
       },
     },
     { $unwind: '$author' },
@@ -154,13 +154,20 @@ export async function queryFeed(
 
   return rows.map((p) => ({
     id: p._id.toHexString(),
-    author: { id: p.author._id.toHexString(), name: p.author.name, avatarUrl: avatarUrl(p.author) },
+    author: {
+      id: p.author._id.toHexString(),
+      name: p.author.name,
+      username: p.author.username ?? null,
+      avatarUrl: avatarUrl(p.author),
+    },
     activity: p.activity,
     questTitle: p.questTitle,
     mediaUrl: mediaUrl(p.mediaId),
     caption: p.caption,
     feelingTag: p.feelingTag,
+    visibility: p.visibility,
     createdAt: p.createdAt.toISOString(),
+    editedAt: p.editedAt ? p.editedAt.toISOString() : null,
     distanceKm: p.distance != null ? metresToKm(p.distance) : null,
     reactions: p.reactionCounts,
     myReactions: mine.filter((r) => r.postId.equals(p._id)).map((r) => r.type),
@@ -205,7 +212,8 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
       commentCount: 0,
       createdAt: clock(),
     });
-    const progress = await logProgress(db, req.userId, userQuestId, clock());
+    const { counted, ...progress } = await logProgress(db, req.userId, userQuestId, clock());
+    if (!counted) await db.posts.updateOne({ _id: postId }, { $set: { counted: false } });
     reply.status(201);
     return { postId: postId.toHexString(), progress };
   });
@@ -234,7 +242,34 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
       db.saves.deleteMany({ postId: id }),
       db.media.delete(post.mediaId).catch(() => {}), // the photo goes too, so no file is left behind
     ]);
+    await undoPostProgress(db, post, clock()); // quest progress and the streak go back too
     return reply.status(204).send();
+  });
+
+  /** Change the caption, the feeling or who can see a post. The photo and the quest stay. */
+  app.patch<{ Params: { id: string } }>('/posts/:id', async (req) => {
+    const id = oid(req.params.id, 'This post');
+    const body = parse(
+      z
+        .object({
+          caption: trimmed(0, 500).nullable().optional(),
+          feelingTag: trimmed(1, 30).nullable().optional(),
+          visibility: z.enum(['public', 'private']).optional(),
+        })
+        .strict(),
+      req.body,
+    );
+    const set: Record<string, unknown> = {};
+    if (body.caption !== undefined) set.caption = body.caption || null;
+    if (body.feelingTag !== undefined) set.feelingTag = body.feelingTag;
+    if (body.visibility !== undefined) set.visibility = body.visibility;
+    if (Object.keys(set).length) {
+      const res = await db.posts.updateOne({ _id: id, userId: req.userId }, { $set: { ...set, editedAt: clock() } });
+      if (!res.matchedCount) throw notFound('This post');
+    } else if (!(await db.posts.countDocuments({ _id: id, userId: req.userId }, { limit: 1 }))) {
+      throw notFound('This post');
+    }
+    return visiblePost(req.userId, id);
   });
 
   // Reactions are idempotent: PUT adds, DELETE removes. Counts change only when a row really changes.
@@ -289,7 +324,13 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     await visiblePost(req.userId, postId);
     const blocked = await blockedIds(db, req.userId);
     const rows = await db.comments
-      .aggregate<{ _id: ObjectId; body: string; createdAt: Date; author: { _id: ObjectId; name: string } }>([
+      .aggregate<{
+        _id: ObjectId;
+        body: string;
+        createdAt: Date;
+        editedAt?: Date | null;
+        author: { _id: ObjectId; name: string; username?: string };
+      }>([
         { $match: { postId, userId: { $nin: blocked } } },
         { $sort: { createdAt: 1 } },
         { $limit: 200 },
@@ -299,7 +340,7 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
             localField: 'userId',
             foreignField: '_id',
             as: 'author',
-            pipeline: [{ $project: { name: 1 } }],
+            pipeline: [{ $project: { name: 1, username: 1 } }],
           },
         },
         { $unwind: '$author' },
@@ -307,9 +348,10 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
       .toArray();
     return rows.map((c) => ({
       id: c._id.toHexString(),
-      author: { id: c.author._id.toHexString(), name: c.author.name },
+      author: { id: c.author._id.toHexString(), name: c.author.name, username: c.author.username ?? null },
       body: c.body,
       createdAt: c.createdAt.toISOString(),
+      editedAt: c.editedAt ? c.editedAt.toISOString() : null,
     }));
   });
 
@@ -320,5 +362,28 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     await db.comments.insertOne({ _id: new ObjectId(), postId, userId: req.userId, body, createdAt: clock() });
     await db.posts.updateOne({ _id: postId }, { $inc: { commentCount: 1 } });
     return reply.status(201).send();
+  });
+
+  /** Edit your own comment. */
+  app.patch<{ Params: { id: string } }>('/comments/:id', async (req, reply) => {
+    const id = oid(req.params.id, 'This comment');
+    const { body } = parse(z.object({ body: trimmed(1, 500) }), req.body);
+    const res = await db.comments.updateOne({ _id: id, userId: req.userId }, { $set: { body, editedAt: clock() } });
+    if (!res.matchedCount) throw notFound('This comment');
+    return reply.status(204).send();
+  });
+
+  /** Delete your own comment, or any comment on your own post. */
+  app.delete<{ Params: { id: string } }>('/comments/:id', async (req, reply) => {
+    const id = oid(req.params.id, 'This comment');
+    const comment = await db.comments.findOne({ _id: id });
+    if (!comment) throw notFound('This comment');
+    const mine = comment.userId.equals(req.userId);
+    const onMyPost =
+      !mine && (await db.posts.countDocuments({ _id: comment.postId, userId: req.userId }, { limit: 1 }));
+    if (!mine && !onMyPost) throw notFound('This comment');
+    if ((await db.comments.deleteOne({ _id: id })).deletedCount)
+      await db.posts.updateOne({ _id: comment.postId }, { $inc: { commentCount: -1 } });
+    return reply.status(204).send();
   });
 }

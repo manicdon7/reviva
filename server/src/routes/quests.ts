@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { UserQuest } from '../../../shared/api.js';
 import type { Deps } from '../deps.js';
-import { conflict, notFound } from '../lib/errors.js';
+import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { toUserQuest } from '../lib/mappers.js';
 import { istWeekStart } from '../lib/time.js';
 import { activity, oid, parse, trimmed } from '../lib/validate.js';
@@ -81,5 +81,45 @@ export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
       createdAt: now,
     });
     return reply.status(201).send(await load(req.userId, id));
+  });
+
+  /** Rename your own quest or change how many sessions it takes. Library quests cannot be edited. */
+  app.patch<{ Params: { id: string } }>('/user-quests/:id', async (req) => {
+    const id = oid(req.params.id, 'This quest');
+    const body = parse(
+      z.object({ title: trimmed(3, 80).optional(), targetCount: z.number().int().min(1).max(14).optional() }).strict(),
+      req.body,
+    );
+    const uq = await db.userQuests.findOne({ _id: id, userId: req.userId });
+    const quest = uq && (await db.quests.findOne({ _id: uq.questId }));
+    if (!uq || !quest) throw notFound('This quest');
+    if (!quest.authorId?.equals(req.userId)) throw forbidden('Only quests you made yourself can be edited.');
+
+    const set: Record<string, unknown> = {};
+    if (body.title !== undefined) set.title = body.title;
+    if (body.targetCount !== undefined) set.targetCount = body.targetCount;
+    if (Object.keys(set).length) await db.quests.updateOne({ _id: quest._id }, { $set: set });
+
+    // A lower target can finish the quest; a higher one reopens it.
+    const target = body.targetCount ?? quest.targetCount;
+    if (uq.status === 'completed' && uq.progress < target)
+      await db.userQuests.updateOne({ _id: id }, { $set: { status: 'active', completedAt: null } });
+    else if (uq.status === 'active' && uq.progress >= target)
+      await db.userQuests.updateOne({ _id: id }, { $set: { status: 'completed', completedAt: clock() } });
+    return load(req.userId, id);
+  });
+
+  /** Remove a quest you made. Proof posts you already shared stay. */
+  app.delete<{ Params: { id: string } }>('/user-quests/:id', async (req, reply) => {
+    const id = oid(req.params.id, 'This quest');
+    const uq = await db.userQuests.findOne({ _id: id, userId: req.userId });
+    const quest = uq && (await db.quests.findOne({ _id: uq.questId }));
+    if (!uq || !quest) throw notFound('This quest');
+    if (!quest.authorId?.equals(req.userId))
+      throw forbidden('Only quests you made yourself can be removed. Swap it instead.');
+    await db.userQuests.deleteOne({ _id: id });
+    if (!(await db.userQuests.countDocuments({ questId: quest._id }, { limit: 1 })))
+      await db.quests.deleteOne({ _id: quest._id });
+    return reply.status(204).send();
   });
 }

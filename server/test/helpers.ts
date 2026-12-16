@@ -87,6 +87,7 @@ export async function signIn(app: FastifyInstance, phone = nextPhone()): Promise
   };
 }
 
+let userSeq = 0;
 export async function onboard(
   app: FastifyInstance,
   interests: Interest[] = [{ activity: 'swimming', skillLevel: 'beginner' }],
@@ -95,6 +96,7 @@ export async function onboard(
   const user = await signIn(app);
   const payload: OnboardingRequest = {
     name: 'Test Person',
+    username: `tester${++userSeq}`,
     interests,
     goal: { title: 'Swim 1 km without stopping', category: interests[0]!.activity },
     neverTried: null,

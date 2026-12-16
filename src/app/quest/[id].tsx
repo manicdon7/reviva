@@ -2,12 +2,12 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
-import { Notice } from '@/components/Field';
+import { Field, Notice } from '@/components/Field';
 import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { acceptQuest, getUserQuest, skipQuest } from '@/lib/api';
+import { acceptQuest, deleteQuest, getUserQuest, skipQuest, updateQuest } from '@/lib/api';
 import { activityIcon, activityLabel } from '@/lib/activities';
 import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
@@ -24,6 +24,9 @@ export default function QuestDetail() {
   const [uq, setUq] = useState<UserQuest | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState('');
+  const [target, setTarget] = useState(1);
 
   useFocusEffect(
     useCallback(() => {
@@ -49,6 +52,43 @@ export default function QuestDetail() {
     setBusy(false);
   };
 
+  const startEdit = () => {
+    setTitle(q.title);
+    setTarget(q.targetCount);
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (title.trim().length < 3) return setError('Give the quest a name.');
+    setBusy(true);
+    try {
+      setUq(await updateQuest(uq.id, { title: title.trim(), targetCount: target }));
+      setEditing(false);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+    setBusy(false);
+  };
+
+  const remove = async () => {
+    if (
+      !(await confirm({
+        title: 'Remove this quest?',
+        message: 'The quest goes. Proof you already posted for it stays on your profile.',
+        confirmLabel: 'Remove',
+        destructive: true,
+      }))
+    )
+      return;
+    try {
+      await deleteQuest(uq.id);
+      router.back();
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
   const skip = async () => {
     if (
       !(await confirm({
@@ -71,21 +111,39 @@ export default function QuestDetail() {
       edges={['top', 'bottom']}
       header={<Header title="Quest" back />}
       footer={
-        uq.status === 'completed' ? null : (
+        uq.status === 'completed' && !q.custom ? null : (
           <View style={styles.footer}>
-            {uq.status === 'offered' ? (
-              <Button block onPress={accept} loading={busy}>
-                Accept quest
-              </Button>
-            ) : (
-              <Button block icon="camera" onPress={() => router.push({ pathname: '/post/new', params: { uq: uq.id } })}>
-                Post proof
-              </Button>
+            {uq.status === 'completed' ? null : (
+              <>
+                {uq.status === 'offered' ? (
+                  <Button block onPress={accept} loading={busy}>
+                    Accept quest
+                  </Button>
+                ) : (
+                  <Button
+                    block
+                    icon="camera"
+                    onPress={() => router.push({ pathname: '/post/new', params: { uq: uq.id } })}
+                  >
+                    Post proof
+                  </Button>
+                )}
+                {!q.custom ? (
+                  <Button block variant="ghost" onPress={skip}>
+                    Swap for another quest
+                  </Button>
+                ) : null}
+              </>
             )}
-            {!q.custom ? (
-              <Button block variant="ghost" onPress={skip}>
-                Swap for another quest
-              </Button>
+            {q.custom ? (
+              <>
+                <Button block variant="secondary" icon="edit" onPress={startEdit}>
+                  Edit quest
+                </Button>
+                <Button block variant="ghost" icon="trash" onPress={remove}>
+                  Remove quest
+                </Button>
+              </>
             ) : null}
           </View>
         )
@@ -148,6 +206,25 @@ export default function QuestDetail() {
               : 'Post a photo when you finish. It counts toward your streak.'}
         </T>
       </Section>
+      {editing ? (
+        <Section title="Edit your quest">
+          <Field label="Name" value={title} onChangeText={setTitle} maxLength={80} />
+          <T v="label">Sessions to finish it</T>
+          <View style={styles.tags}>
+            {[1, 2, 3, 4, 5, 7, 10, 14].map((n) => (
+              <Chip key={n} selected={target === n} onPress={() => setTarget(n)}>
+                {String(n)}
+              </Chip>
+            ))}
+          </View>
+          <Button block onPress={saveEdit} loading={busy}>
+            Save changes
+          </Button>
+          <Button block variant="ghost" onPress={() => setEditing(false)} disabled={busy}>
+            Cancel
+          </Button>
+        </Section>
+      ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
     </Screen>
   );

@@ -5,14 +5,17 @@ import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
+import { UsernameField, type UsernameState } from '@/components/UsernameField';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { completeOnboarding } from '@/lib/api';
+import { completeOnboarding, updateMe } from '@/lib/api';
 import { activityIcon, activityLabel, goalIdeas } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
+import { ApiError } from '@/lib/http';
 import { getCoords } from '@/lib/location';
 import { refreshActivities } from '@/lib/useActivities';
+import { normaliseUsername } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
 
 const LEVELS: { id: SkillLevel; label: string }[] = [
@@ -24,9 +27,63 @@ const LEVELS: { id: SkillLevel; label: string }[] = [
 const STEPS = 5;
 
 export default function Onboarding() {
+  const { me } = useAuth();
+  // Made before usernames existed: everything else is already set, so only ask for the username.
+  if (me?.onboarded && !me.username) return <ChooseUsername />;
+  return <Steps />;
+}
+
+/** One small screen for existing accounts that still need a username. */
+function ChooseUsername() {
+  const { me, setMe } = useAuth();
+  const [username, setUsername] = useState('');
+  const [state, setState] = useState<UsernameState>('empty');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ok = state === 'free' || state === 'unknown';
+
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setMe(await updateMe({ username }));
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      edges={['top', 'bottom']}
+      footer={
+        <View style={styles.footer}>
+          {error ? <Notice tone="danger">{error}</Notice> : null}
+          <Button block onPress={save} loading={busy} disabled={!ok}>
+            Continue
+          </Button>
+        </View>
+      }
+    >
+      <View style={styles.q}>
+        <T v="display-lg" accessibilityRole="header">
+          {`Pick a username${me?.name ? `, ${me.name.split(' ')[0]}` : ''}`}
+        </T>
+        <T v="body" color="inkMuted">
+          People now find each other by username. Choose yours: it is unique to you and you can change it later.
+        </T>
+        <UsernameField value={username} onChangeText={setUsername} onState={setState} autoFocus />
+      </View>
+    </Screen>
+  );
+}
+
+function Steps() {
   const { setMe } = useAuth();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [usernameState, setUsernameState] = useState<UsernameState>('empty');
   const [levels, setLevels] = useState<Record<string, SkillLevel>>({});
   const [goalActivity, setGoalActivity] = useState<string | null>(null);
   const [goalTitle, setGoalTitle] = useState('');
@@ -44,12 +101,27 @@ export default function Onboarding() {
       return next;
     });
 
-  const canNext = [
-    name.trim().length >= 2,
-    picked.length > 0,
-    !!goalActivity && picked.includes(goalActivity) && goalTitle.trim().length >= 3,
-    true,
-    true,
+  const usernameOk = usernameState === 'free' || usernameState === 'unknown';
+  const nameOk = name.trim().length >= 2;
+  const goalOk = !!goalActivity && picked.includes(goalActivity) && goalTitle.trim().length >= 3;
+  const canNext = [nameOk && usernameOk, picked.length > 0, goalOk, true, true][step];
+  // Say what is missing instead of leaving a dead button.
+  const missing = [
+    !nameOk
+      ? 'Add your name to continue.'
+      : usernameState === 'taken'
+        ? 'That username is taken. Try another.'
+        : !usernameOk
+          ? 'Choose a username to continue.'
+          : null,
+    picked.length === 0 ? 'Pick at least one activity to continue.' : null,
+    !goalActivity
+      ? 'Choose the activity your goal is about.'
+      : goalTitle.trim().length < 3
+        ? 'Pick a goal or write your own to continue.'
+        : null,
+    null,
+    null,
   ][step];
 
   const finish = async (withLocation: boolean) => {
@@ -59,6 +131,7 @@ export default function Onboarding() {
       if (withLocation) await getCoords().catch(() => null);
       const me = await completeOnboarding({
         name: name.trim(),
+        username: normaliseUsername(username) ?? username,
         interests: picked.map((activity) => ({ activity, skillLevel: levels[activity]! })),
         goal: { title: goalTitle.trim(), category: goalActivity! },
         neverTried: neverTried.trim() || null,
@@ -68,6 +141,8 @@ export default function Onboarding() {
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
+      // A taken username or a bad name sends the person back to where it can be fixed.
+      if (e instanceof ApiError && (e.code === 'username_taken' || e.code === 'invalid_username')) setStep(0);
     }
   };
 
@@ -77,6 +152,7 @@ export default function Onboarding() {
       footer={
         <View style={styles.footer}>
           {error ? <Notice tone="danger">{error}</Notice> : null}
+          {!error && missing ? <Notice>{missing}</Notice> : null}
           {step < STEPS - 1 ? (
             <Button block onPress={() => setStep(step + 1)} disabled={!canNext}>
               Continue
@@ -102,15 +178,17 @@ export default function Onboarding() {
       <Progress step={step} />
 
       {step === 0 && (
-        <Question title="What should people call you?" sub="Your first name is enough.">
+        <Question title="Let's set you up" sub="Both are required. People find you by your username.">
           <Field
-            placeholder="Your name"
+            label="Your name"
+            placeholder="Priya"
             value={name}
             onChangeText={setName}
             autoComplete="name"
             maxLength={40}
             autoFocus
           />
+          <UsernameField value={username} onChangeText={setUsername} onState={setUsernameState} />
         </Question>
       )}
 
@@ -179,7 +257,7 @@ export default function Onboarding() {
       {step === 3 && (
         <Question
           title="What have you never tried?"
-          sub="Something you have avoided but would be good for you. We use it to pick stretch quests."
+          sub="Optional. Something you have avoided but would be good for you. We use it to pick stretch quests."
         >
           <ActivityPicker
             selected={neverTried ? [neverTried.toLowerCase()] : []}

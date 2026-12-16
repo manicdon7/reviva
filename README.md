@@ -53,7 +53,7 @@ cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory Mo
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
 npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
-cd server && npm run typecheck && npm test                  # API: 60 tests against an in-memory MongoDB
+cd server && npm run typecheck && npm test                  # API: 78 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -81,11 +81,36 @@ Plain `http://` URLs are allowed only when `EXPO_PUBLIC_API_URL` itself is http 
 `app.config.ts`. The release build is signed with the debug key, which is fine for sideloading. Use EAS Build
 or your own keystore before publishing to the Play Store.
 
+## Download page
+
+The API also serves a public site: `/` is the download page, `/download` redirects to the current APK and
+`/privacy` is the privacy policy (a public URL the Play Store asks for). Files live in `server/public`.
+`release.json` there holds the version, size and checksum shown on the page. The APK itself is hosted as a
+GitHub release in the public repo `manicdon7/reviva-releases` (this repository is private). To ship an update:
+
+```bash
+node scripts/make-icons.mjs                 # only if the logo changed (npm i --no-save @resvg/resvg-js first)
+# build the APK (see above), then:
+gh release create v1.4.0 dist/reviva-1.4.0.apk#reviva.apk --repo manicdon7/reviva-releases --title 1.4.0
+# update server/public/release.json (version, date, sizeMb, sha256) and push; Render redeploys the page
+```
+
+Set `APK_URL` on Render to point the button somewhere else, and `SUPPORT_EMAIL` to show a contact address.
+
 ## How it works
 
 **Auth.** Phone number and a 6-digit SMS code (Twilio Verify). The API issues a 15-minute access token and a
 60-day refresh token. Refresh tokens are stored hashed, rotate on every use, and are revoked on sign-out. The
 app keeps them in the Keychain or Keystore (`expo-secure-store`) and refreshes a minute before expiry.
+
+**Usernames.** Everyone picks a unique @username when they sign up (3 to 20 letters, numbers, dots or
+underscores). Search finds people by username first, then name, with typo tolerance. Accounts made before
+usernames existed are asked to choose one on their next launch.
+
+**Editing and undoing.** Nothing is locked in. Edit a post's caption, feeling or visibility; edit or delete your
+comments (and any comment on your own posts); edit or unsend chat messages (press and hold); edit a meetup you
+host; rename or remove quests you made. Deleting a post takes back the quest progress and the streak day it added:
+the streak is rebuilt from the posts that remain.
 
 **Spelling and other names.** 42 activities are suggested, and anything else can be typed. "Soccer" and
 "jogging" are understood as Football and Running. A likely misspelling in the app asks "Did you mean

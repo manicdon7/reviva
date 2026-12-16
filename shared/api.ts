@@ -125,6 +125,35 @@ export const ACTIVITY_ALIASES: Record<string, string> = {
 
 export const MAX_INTERESTS = 20;
 
+// --- Usernames --------------------------------------------------------------
+
+/** Names nobody may take, so a username can never look like the app or its support. */
+export const RESERVED_USERNAMES = [
+  'reviva',
+  'admin',
+  'support',
+  'help',
+  'team',
+  'staff',
+  'official',
+  'moderator',
+  'root',
+];
+
+/**
+ * A username is how people find each other: 3 to 20 lowercase letters, numbers, dots or underscores,
+ * starting with a letter. "@Priya.K " becomes "priya.k". Returns null when it cannot be one.
+ */
+export function normaliseUsername(input: string): string | null {
+  const name = input.trim().replace(/^@+/, '').toLowerCase();
+  if (!/^[a-z][a-z0-9_.]{2,19}$/.test(name)) return null;
+  if (/[._]{2}/.test(name) || /[._]$/.test(name)) return null; // no "a..b" and no trailing dot
+  if (RESERVED_USERNAMES.includes(name)) return null;
+  return name;
+}
+
+export const USERNAME_HINT = '3 to 20 characters: letters, numbers, dots or underscores. Start with a letter.';
+
 // Rules out markup, paths and control characters; letters in any script (Tamil, Hindi...) are fine.
 const ACTIVITY_FORBIDDEN = /[<>{}\[\]\\/|*#@$%^=~`"\u0000-\u001f]/;
 
@@ -247,6 +276,8 @@ export type Me = {
   id: string;
   phone: string;
   name: string;
+  /** Unique @handle used to find people. Null until chosen (accounts made before usernames existed). */
+  username: string | null;
   avatarUrl: string | null;
   bio: string | null;
   city: string;
@@ -260,16 +291,26 @@ export type Me = {
 
 export type OnboardingRequest = {
   name: string;
+  username: string;
   interests: Interest[];
   goal: { title: string; category: Activity };
   neverTried: string | null;
 };
 
-export type UpdateMeRequest = { name?: string; bio?: string | null; avatarMediaId?: string };
+export type UpdateMeRequest = {
+  name?: string;
+  username?: string;
+  bio?: string | null;
+  city?: string;
+  avatarMediaId?: string;
+};
+
+export type UsernameCheck = { username: string | null; available: boolean; reason: string | null };
 
 export type PublicProfile = {
   id: string;
   name: string;
+  username: string | null;
   avatarUrl: string | null;
   bio: string | null;
   city: string;
@@ -310,6 +351,7 @@ export type UserQuest = {
 };
 
 export type CustomQuestRequest = { title: string; activity: Activity; targetCount: number };
+export type UpdateQuestRequest = { title?: string; targetCount?: number };
 
 export type QuestProgress = {
   status: UserQuestStatus;
@@ -336,13 +378,16 @@ export type CreatePostResponse = { postId: string; progress: QuestProgress };
 
 export type FeedPost = {
   id: string;
-  author: { id: string; name: string; avatarUrl: string | null };
+  author: { id: string; name: string; username: string | null; avatarUrl: string | null };
   activity: Activity;
   questTitle: string | null;
   mediaUrl: string;
   caption: string | null;
   feelingTag: string | null;
+  visibility: Visibility;
   createdAt: string;
+  /** Set when the author changed the caption, feeling or visibility after posting. */
+  editedAt: string | null;
   distanceKm: number | null;
   reactions: Record<ReactionType, number>;
   myReactions: ReactionType[];
@@ -355,22 +400,40 @@ export type FeedPost = {
   saved: boolean;
 };
 
-export type Comment = { id: string; author: { id: string; name: string }; body: string; createdAt: string };
+export type UpdatePostRequest = { caption?: string | null; feelingTag?: string | null; visibility?: Visibility };
+
+export type Comment = {
+  id: string;
+  author: { id: string; name: string; username: string | null };
+  body: string;
+  createdAt: string;
+  editedAt: string | null;
+};
 
 // --- Chat -------------------------------------------------------------------
 
 export type Conversation = {
   id: string;
-  peer: { id: string; name: string; avatarUrl: string | null };
+  peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
   lastMessage: string | null;
   lastMessageAt: string;
   unread: boolean;
 };
 
-export type Message = { id: string; conversationId: string; senderId: string; body: string; sentAt: string };
+export type Message = {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  sentAt: string;
+  editedAt: string | null;
+};
 
 /** Events pushed over the /v1/ws socket. */
-export type ServerEvent = { type: 'message'; message: Message };
+export type ServerEvent =
+  | { type: 'message'; message: Message }
+  | { type: 'message_updated'; message: Message }
+  | { type: 'message_deleted'; conversationId: string; messageId: string };
 
 // --- Meetups ----------------------------------------------------------------
 
@@ -407,11 +470,24 @@ export type CreateMeetupRequest = {
   womenOnly: boolean;
 };
 
+export type UpdateMeetupRequest = Partial<
+  Pick<
+    CreateMeetupRequest,
+    'title' | 'placeName' | 'location' | 'startsAt' | 'maxPeople' | 'notes' | 'beginnerFriendly' | 'womenOnly'
+  >
+>;
+
 export type Venue = { id: string; name: string; location: Coords; distanceKm: number };
 
 // --- Discovery and activity -------------------------------------------------
 
-export type PersonResult = { id: string; name: string; avatarUrl: string | null; city: string };
+export type PersonResult = {
+  id: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  city: string;
+};
 export type SearchResult = { people: PersonResult[]; activities: string[] };
 
 /** Something that happened to your posts: a Respect or a comment from someone else. */

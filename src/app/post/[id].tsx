@@ -11,7 +11,9 @@ import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
 import { Divider, Header, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { usePostActions } from '@/components/usePostActions';
-import { addComment, getComments, getPost, startConversation } from '@/lib/api';
+import { addComment, deleteComment, editComment, getComments, getPost, startConversation } from '@/lib/api';
+import { confirm } from '@/lib/confirm';
+import { tap, warn } from '@/lib/haptics';
 import { useMe } from '@/lib/auth';
 import { errorText, timeShort } from '@/lib/format';
 import { ApiError } from '@/lib/http';
@@ -24,6 +26,7 @@ export default function PostDetail() {
   const [post, setPost] = useState<FeedPost | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [draft, setDraft] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [safety, setSafety] = useState<SafetyTarget | null>(null);
@@ -59,13 +62,37 @@ export default function PostDetail() {
     if (!draft.trim()) return;
     setBusy(true);
     try {
-      await addComment(id, draft);
+      if (editingId) await editComment(editingId, draft.trim());
+      else await addComment(id, draft);
+      tap();
       setDraft('');
+      setEditingId(null);
+      setError(null);
       await load();
     } catch (e) {
       setError(errorText(e));
     }
     setBusy(false);
+  };
+
+  const startEdit = (cm: Comment) => {
+    setEditingId(cm.id);
+    setDraft(cm.body);
+  };
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraft('');
+  };
+  const removeComment = async (cm: Comment) => {
+    if (!(await confirm({ title: 'Delete this comment?', confirmLabel: 'Delete', destructive: true }))) return;
+    try {
+      await deleteComment(cm.id);
+      warn();
+      if (editingId === cm.id) cancelEdit();
+      await load();
+    } catch (e) {
+      setError(errorText(e));
+    }
   };
 
   const chat = async () => {
@@ -91,21 +118,35 @@ export default function PostDetail() {
       edges={['top', 'bottom']}
       header={<Header title="Post" back />}
       footer={
-        <View style={styles.composer}>
-          <View style={styles.flex}>
-            <Field
-              placeholder="Add a comment"
-              value={draft}
-              onChangeText={setDraft}
-              maxLength={500}
-              onSubmitEditing={send}
-              returnKeyType="send"
-              accessibilityLabel="Add a comment"
-            />
+        <View style={styles.footer}>
+          {editingId ? (
+            <View style={styles.editing}>
+              <T v="caption" color="inkMuted" style={styles.flex}>
+                Editing your comment
+              </T>
+              <Pressable onPress={cancelEdit} accessibilityRole="button" hitSlop={10}>
+                <T v="caption" color="accentText">
+                  Cancel
+                </T>
+              </Pressable>
+            </View>
+          ) : null}
+          <View style={styles.composer}>
+            <View style={styles.flex}>
+              <Field
+                placeholder={editingId ? 'Edit your comment' : 'Add a comment'}
+                value={draft}
+                onChangeText={setDraft}
+                maxLength={500}
+                onSubmitEditing={send}
+                returnKeyType="send"
+                accessibilityLabel="Add a comment"
+              />
+            </View>
+            <Button size="sm" onPress={send} loading={busy} disabled={!draft.trim()}>
+              {editingId ? 'Update' : 'Post'}
+            </Button>
           </View>
-          <Button size="sm" onPress={send} loading={busy} disabled={!draft.trim()}>
-            Post
-          </Button>
         </View>
       }
     >
@@ -150,11 +191,30 @@ export default function PostDetail() {
               <T v="body-sm" style={styles.commentText}>
                 <T v="name">{`${cm.author.name || 'Member'} `}</T>
                 {cm.body}
+                {cm.editedAt ? (
+                  <T v="caption" color="inkMuted">
+                    {' (edited)'}
+                  </T>
+                ) : null}
               </T>
               <View style={styles.meta}>
                 <T v="caption" color="inkMuted">
                   {timeShort(cm.createdAt)}
                 </T>
+                {cm.author.id === me ? (
+                  <Pressable onPress={() => startEdit(cm)} accessibilityRole="button" hitSlop={10}>
+                    <T v="caption" color="inkMuted">
+                      Edit
+                    </T>
+                  </Pressable>
+                ) : null}
+                {cm.author.id === me || post?.author.id === me ? (
+                  <Pressable onPress={() => void removeComment(cm)} accessibilityRole="button" hitSlop={10}>
+                    <T v="caption" color="inkMuted">
+                      Delete
+                    </T>
+                  </Pressable>
+                ) : null}
                 {cm.author.id !== me ? (
                   <Pressable
                     onPress={() =>
@@ -185,6 +245,8 @@ export default function PostDetail() {
 }
 
 const styles = StyleSheet.create({
+  footer: { gap: space[1] },
+  editing: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[1] },
   composer: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
   flex: { flex: 1 },
   pad: { paddingHorizontal: space[4], paddingVertical: space[2] },
