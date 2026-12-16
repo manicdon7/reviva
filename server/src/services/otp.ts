@@ -92,3 +92,23 @@ export function devOtp(db: Collections, log: FastifyBaseLogger, fixedCode: strin
     },
   };
 }
+
+/**
+ * Closed beta: listed numbers sign in with one fixed code and no SMS (for example while Twilio is a
+ * trial account). Every other number goes through the real service.
+ */
+export function withTestNumbers(real: OtpService, test: { code: string; phones: string[] } | null): OtpService {
+  if (!test) return real;
+  const listed = (phone: string) => test.phones.some((n) => phone === n || phone === `+91${n.replace(/^\+?91/, '')}`);
+  return {
+    async send(phone) {
+      if (!listed(phone)) return real.send(phone);
+    },
+    async check(phone, code) {
+      if (!listed(phone)) return real.check(phone, code);
+      const a = Buffer.from(code);
+      const b = Buffer.from(test.code);
+      return a.length === b.length && timingSafeEqual(a, b);
+    },
+  };
+}

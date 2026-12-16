@@ -2,7 +2,7 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { connectDatabase } from './db.js';
 import { systemClock } from './lib/time.js';
-import { devOtp, twilioOtp } from './services/otp.js';
+import { devOtp, twilioOtp, withTestNumbers } from './services/otp.js';
 import { expoPush } from './services/push.js';
 import { realtimeHub } from './services/realtime.js';
 import { tokenService } from './services/tokens.js';
@@ -20,7 +20,10 @@ async function main() {
   const app = await buildApp({
     config,
     db,
-    otp: config.twilio ? twilioOtp(config.twilio, lazyLog) : devOtp(db, lazyLog, config.devOtpCode),
+    otp: withTestNumbers(
+      config.twilio ? twilioOtp(config.twilio, lazyLog) : devOtp(db, lazyLog, config.devOtpCode),
+      config.testLogin,
+    ),
     tokens: tokenService(db, config.jwtSecret),
     hub: realtimeHub(),
     push: expoPush(db, lazyLog, config.expoAccessToken),

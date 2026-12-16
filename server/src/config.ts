@@ -17,6 +17,13 @@ const schema = z
       .regex(/^\d{6}$/)
       .optional()
       .or(z.literal('')),
+    // Closed beta: these numbers sign in with TEST_OTP_CODE and no SMS. Both must be set.
+    TEST_PHONES: z.string().optional(),
+    TEST_OTP_CODE: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional()
+      .or(z.literal('')),
     EXPO_ACCESS_TOKEN: z.string().optional(),
     CORS_ORIGINS: z.string().optional(),
   })
@@ -38,6 +45,15 @@ const schema = z
       jwtSecret: env.JWT_SECRET ?? '',
       twilio,
       devOtpCode: env.DEV_OTP_CODE || null,
+      testLogin:
+        env.TEST_OTP_CODE && env.TEST_PHONES
+          ? {
+              code: env.TEST_OTP_CODE,
+              phones: env.TEST_PHONES.split(',')
+                .map((n) => n.replace(/[^\d+]/g, ''))
+                .filter(Boolean),
+            }
+          : null,
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
       // Web origins allowed to call the API, comma separated. The mobile app does not need this.
       corsOrigins: (env.CORS_ORIGINS ?? '')
