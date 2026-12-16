@@ -27,7 +27,6 @@ import type {
   Venue,
   VerifyResponse,
 } from '@shared/api';
-import { Platform } from 'react-native';
 import { request, setTokens } from './http';
 
 // --- Auth -------------------------------------------------------------------
@@ -47,6 +46,8 @@ export async function signOut(refreshToken: string | null) {
 
 // --- Me ---------------------------------------------------------------------
 
+/** Permanently deletes the account and everything it owns. */
+export const deleteAccount = () => request<void>('/me', { method: 'DELETE', body: { confirm: true } });
 export const getMe = () => request<Me>('/me');
 export const updateMe = (patch: UpdateMeRequest) => request<Me>('/me', { method: 'PATCH', body: patch });
 export const completeOnboarding = (body: OnboardingRequest) => request<Me>('/me/onboarding', { body });
@@ -67,16 +68,19 @@ export const addCustomQuest = (title: string, activity: Activity, targetCount: n
 
 // --- Media and posts --------------------------------------------------------
 
+/**
+ * Sends the photo as the request body. This is more reliable than multipart form data, which React
+ * Native's networking drops on some Android phones, and it is the same code on every platform.
+ */
 export async function uploadPhoto(localUri: string) {
-  const form = new FormData();
-  if (Platform.OS === 'web') {
-    // Browsers need a real Blob.
-    form.append('file', await (await fetch(localUri)).blob(), 'photo.jpg');
-  } else {
-    // React Native's FormData takes a file descriptor object rather than a Blob.
-    form.append('file', { uri: localUri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+  let blob: Blob;
+  try {
+    blob = await (await fetch(localUri)).blob();
+  } catch {
+    throw new Error('We could not read that photo. Try another one.');
   }
-  return request<{ id: string }>('/media', { form });
+  if (blob.size === 0) throw new Error('That photo is empty. Try another one.');
+  return request<{ id: string }>('/media', { blob, contentType: 'image/jpeg', timeoutMs: 120_000 });
 }
 
 export const createPost = (body: CreatePostRequest) => request<CreatePostResponse>('/posts', { body });

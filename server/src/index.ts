@@ -37,6 +37,11 @@ async function main() {
     await db.close();
     process.exit(0);
   };
+  process.on('unhandledRejection', (reason) => app.log.error({ reason }, 'unhandled rejection'));
+  process.on('uncaughtException', (err) => {
+    app.log.fatal({ err }, 'uncaught exception');
+    process.exit(1);
+  });
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 

@@ -111,6 +111,61 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
     return loadMe(req.userId);
   });
 
+  /**
+   * Deletes the account and everything it owns: posts and their photos, comments, Respect, saves,
+   * quests, chats, meetups they host, sessions and push tokens. Counters on other people's posts are
+   * corrected. Reports someone filed stay, because they are evidence for moderators.
+   */
+  app.delete('/me', async (req, reply) => {
+    parse(z.object({ confirm: z.literal(true) }), req.body);
+    const me = req.userId;
+    const user = await db.users.findOne({ _id: me }, { projection: { avatarMediaId: 1, phone: 1 } });
+    if (!user) throw notFound('Your account');
+
+    // Give back what this person added to other people's posts.
+    const [mine, myComments, myPosts] = await Promise.all([
+      db.reactions.find({ userId: me }).toArray(),
+      db.comments.find({ userId: me }).toArray(),
+      db.posts.find({ userId: me }, { projection: { mediaId: 1 } }).toArray(),
+    ]);
+    const postIds = myPosts.map((p) => p._id);
+    const ownPost = (id: ObjectId) => postIds.some((p) => p.equals(id));
+    const counters = [
+      ...mine
+        .filter((r) => !ownPost(r.postId))
+        .map((r) => ({
+          updateOne: { filter: { _id: r.postId }, update: { $inc: { [`reactionCounts.${r.type}`]: -1 } } },
+        })),
+      ...myComments
+        .filter((c) => !ownPost(c.postId))
+        .map((c) => ({ updateOne: { filter: { _id: c.postId }, update: { $inc: { commentCount: -1 } } } })),
+    ];
+    if (counters.length) await db.posts.bulkWrite(counters);
+
+    const conversations = await db.conversations.find({ participants: me }, { projection: { _id: 1 } }).toArray();
+    await Promise.all([
+      db.reactions.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
+      db.comments.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
+      db.saves.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
+      db.messages.deleteMany({ conversationId: { $in: conversations.map((c) => c._id) } }),
+      db.conversations.deleteMany({ participants: me }),
+      db.meetups.deleteMany({ hostId: me }),
+      db.meetups.updateMany({ attendees: me }, { $pull: { attendees: me } }),
+      db.userQuests.deleteMany({ userId: me }),
+      db.quests.deleteMany({ authorId: me }),
+      db.goals.deleteMany({ userId: me }),
+      db.blocks.deleteMany({ $or: [{ blockerId: me }, { blockedId: me }] }),
+      db.sessions.deleteMany({ userId: me }),
+      db.pushTokens.deleteMany({ userId: me }),
+      db.otps.deleteMany({ phone: user.phone }),
+    ]);
+    await db.posts.deleteMany({ userId: me });
+    const files = [...myPosts.map((p) => p.mediaId), ...(user.avatarMediaId ? [user.avatarMediaId] : [])];
+    await Promise.all(files.map((id) => db.media.delete(id).catch(() => {})));
+    await db.users.deleteOne({ _id: me });
+    return reply.status(204).send();
+  });
+
   app.put('/me/location', async (req, reply) => {
     const c = parse(coords, req.body);
     await db.users.updateOne({ _id: req.userId }, { $set: { location: toPoint(c) } });

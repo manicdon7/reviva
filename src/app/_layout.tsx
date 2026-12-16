@@ -6,16 +6,18 @@ import {
   PublicSans_700Bold,
 } from '@expo-google-fonts/public-sans';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, type Href } from 'expo-router';
+import { Stack, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Button } from '@/components/Button';
 import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { onNotificationTap, setUpNotifications } from '@/lib/notifications';
 import { isConfigured } from '@/lib/config';
+import { warmUp } from '@/lib/http';
 import { UnreadProvider } from '@/lib/unread';
 import { space, ThemeProvider, useTheme } from '@/theme';
 
@@ -52,6 +54,11 @@ function Navigator() {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
 
+  // Wake the server (free hosting sleeps when idle) while the person is still on the first screen.
+  useEffect(() => {
+    warmUp();
+  }, []);
+
   const router = useRouter();
   useEffect(() => {
     if (!signedIn || !onboarded) return;
@@ -84,6 +91,7 @@ function Navigator() {
           <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="meetup/[id]" />
           <Stack.Screen name="settings" />
+          <Stack.Screen name="privacy" />
           <Stack.Screen name="activity" />
         </Stack.Protected>
       </Stack>
@@ -111,3 +119,34 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', padding: space[5], gap: space[3] },
   text: { maxWidth: 420 },
 });
+
+/**
+ * Shown instead of a blank screen if something throws while rendering a screen. Expo Router uses this
+ * export automatically.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <ThemeProvider>
+      <CrashScreen message={error.message} retry={retry} />
+    </ThemeProvider>
+  );
+}
+
+function CrashScreen({ message, retry }: { message: string; retry: () => Promise<void> }) {
+  const { c } = useTheme();
+  return (
+    <View style={[styles.center, { backgroundColor: c.surface }]}>
+      <T v="display-lg">Something went wrong</T>
+      <T v="body" color="inkMuted" style={styles.text}>
+        Reviva hit a problem and could not show this screen. Your data is safe. Try again, and if it keeps happening,
+        close and reopen the app.
+      </T>
+      {__DEV__ ? (
+        <T v="caption" color="inkMuted" style={styles.text}>
+          {message}
+        </T>
+      ) : null}
+      <Button onPress={() => void retry()}>Try again</Button>
+    </View>
+  );
+}

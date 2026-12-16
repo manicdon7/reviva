@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
@@ -7,7 +7,7 @@ import { ActivitiesEditor, GoalEditor } from '@/components/ProfileEditors';
 import { Field, Notice } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { myBlocks, unblock, updateMe } from '@/lib/api';
+import { deleteAccount, myBlocks, unblock, updateMe } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
@@ -31,6 +31,8 @@ export default function Settings() {
   const [blocks, setBlocks] = useState<BlockedUser[]>([]);
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const router = useRouter();
   const [msg, setMsg] = useState<{ text: string; danger?: boolean } | null>(null);
 
   useFocusEffect(
@@ -66,6 +68,32 @@ export default function Settings() {
       setMsg({ text: errorText(e), danger: true });
     } finally {
       setPhotoBusy(false);
+    }
+  };
+
+  const removeAccount = async () => {
+    const first = await confirm({
+      title: 'Delete your account?',
+      message:
+        'This removes your profile, posts, photos, comments, messages and meetups for good. It cannot be undone.',
+      confirmLabel: 'Continue',
+      destructive: true,
+    });
+    if (!first) return;
+    const second = await confirm({
+      title: 'Are you sure?',
+      message: 'Everything will be deleted now.',
+      confirmLabel: 'Delete my account',
+      destructive: true,
+    });
+    if (!second) return;
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      await signOut(); // clears the saved sign-in and returns to the first screen
+    } catch (e) {
+      setMsg({ text: errorText(e), danger: true });
+      setDeleting(false);
     }
   };
 
@@ -129,6 +157,12 @@ export default function Settings() {
         ))}
       </Section>
 
+      <Section title="Privacy">
+        <Button variant="secondary" icon="shield-check" onPress={() => router.push('/privacy')}>
+          Privacy and terms
+        </Button>
+      </Section>
+
       <Section title="Account">
         <T v="body-sm" color="inkMuted">
           {profile?.phone ? `Signed in as +${profile.phone.replace(/^\+/, '')}` : 'Signed in'}
@@ -142,6 +176,12 @@ export default function Settings() {
         >
           Sign out
         </Button>
+        <Button variant="danger" icon="trash" onPress={removeAccount} loading={deleting}>
+          Delete account
+        </Button>
+        <T v="caption" color="inkMuted">
+          Deleting removes your profile, posts, photos, comments, messages and meetups for good.
+        </T>
       </Section>
     </Screen>
   );

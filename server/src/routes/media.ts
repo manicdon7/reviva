@@ -1,5 +1,6 @@
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
+import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Deps } from '../deps.js';
 import { HttpError, badRequest, notFound } from '../lib/errors.js';
@@ -9,21 +10,90 @@ import { blockedIds } from '../services/safety.js';
 export const MAX_UPLOAD_BYTES = 6 * 1024 * 1024;
 const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
-/** Photos live in MongoDB GridFS. The app compresses them to about 1080 px before upload. */
+/** Checks the first bytes, so a renamed text file or script is never stored as a "photo". */
+function looksLikeImage(head: Buffer): boolean {
+  if (head.length < 4) return false;
+  const jpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+  const png = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+  const webp = head.length >= 12 && head.toString('ascii', 0, 4) === 'RIFF' && head.toString('ascii', 8, 12) === 'WEBP';
+  return jpeg || png || webp;
+}
+
+/** Passes bytes through while enforcing the size limit and the file signature. */
+function guard(limit: number) {
+  let seen = 0;
+  let checked = false;
+  return new Transform({
+    transform(chunk: Buffer, _enc, cb) {
+      seen += chunk.length;
+      if (seen > limit) return cb(new HttpError(413, 'too_large', 'That photo is too large. Try a smaller one.'));
+      if (!checked) {
+        if (!looksLikeImage(chunk)) return cb(badRequest('That file is not a photo.', 'not_an_image'));
+        checked = true;
+      }
+      cb(null, chunk);
+    },
+  });
+}
+
+/**
+ * Streams the request into GridFS through the guard. If the guard rejects the file, the rest of the
+ * request is read and thrown away instead of being destroyed, so the client gets a proper error
+ * response rather than a dropped connection.
+ */
+async function storeStream(source: Readable, upload: NodeJS.WritableStream) {
+  const checked = guard(MAX_UPLOAD_BYTES);
+  source.on('error', (err) => checked.destroy(err));
+  source.pipe(checked);
+  try {
+    await pipeline(checked, upload);
+  } catch (err) {
+    source.unpipe(checked);
+    source.resume(); // drain
+    throw err;
+  }
+}
+
+/**
+ * Photos live in MongoDB GridFS. The app compresses them to about 1080 px, then sends the bytes as the
+ * request body (Content-Type: image/jpeg). That works the same on every phone, unlike multipart form
+ * data from React Native, which is flaky on Android. Multipart is still accepted for other clients.
+ */
 export async function mediaRoutes(app: FastifyInstance, { db }: Deps) {
+  // Raw image bodies are handed to the route as a stream; the route enforces the size limit itself.
+  app.addContentTypeParser([...ALLOWED], (_req, payload, done) => done(null, payload));
+
   app.post('/media', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req, reply) => {
-    const file = await req.file();
-    if (!file) throw badRequest('Attach a photo.');
-    if (!ALLOWED.has(file.mimetype)) throw badRequest('Use a JPEG, PNG or WebP photo.', 'unsupported_type');
+    const declared = req.headers['content-type']?.split(';')[0]?.trim().toLowerCase() ?? '';
+    let source: Readable;
+    let mimetype: string;
+    if (ALLOWED.has(declared)) {
+      const length = Number(req.headers['content-length'] ?? 0);
+      if (length > MAX_UPLOAD_BYTES)
+        throw new HttpError(413, 'too_large', 'That photo is too large. Try a smaller one.');
+      source = req.body as Readable;
+      mimetype = declared;
+    } else {
+      if (!req.isMultipart()) throw badRequest('Send the photo as a JPEG, PNG or WebP image.', 'unsupported_type');
+      const file = await req.file();
+      if (!file) throw badRequest('Attach a photo.');
+      if (!ALLOWED.has(file.mimetype)) throw badRequest('Use a JPEG, PNG or WebP photo.', 'unsupported_type');
+      source = file.file;
+      mimetype = file.mimetype;
+    }
 
     const id = new ObjectId();
     const upload = db.media.openUploadStreamWithId(id, `${id.toHexString()}`, {
-      metadata: { ownerId: req.userId, contentType: file.mimetype },
+      metadata: { ownerId: req.userId, contentType: mimetype },
     });
-    await pipeline(file.file, upload);
-    if (file.file.truncated) {
-      await db.media.delete(id).catch(() => {});
-      throw new HttpError(413, 'too_large', 'That photo is too large. Try a smaller one.');
+    try {
+      await storeStream(source, upload);
+      if ((source as Readable & { truncated?: boolean }).truncated) {
+        throw new HttpError(413, 'too_large', 'That photo is too large. Try a smaller one.');
+      }
+    } catch (err) {
+      await db.media.delete(id).catch(() => {}); // never leave half a photo behind
+      throw err;
     }
     return reply.status(201).send({ id: id.toHexString() });
   });

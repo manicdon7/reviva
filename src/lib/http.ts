@@ -109,10 +109,36 @@ function refreshOnce(): Promise<boolean> {
 type Options = {
   method?: string;
   body?: unknown;
-  form?: FormData;
+  /** Raw bytes to send as the body (a photo), with the matching `contentType`. */
+  blob?: Blob;
+  contentType?: string;
   auth?: boolean;
   query?: Record<string, string | number | boolean | undefined | null>;
+  timeoutMs?: number;
 };
+
+// The free hosting tier sleeps when idle and takes up to a minute to wake, so be patient and retry.
+const DEFAULT_TIMEOUT_MS = 60_000;
+const MAX_ATTEMPTS = 3;
+const BACKOFF_MS = [0, 1500, 4000];
+// 502, 503 and 504 come from the host's proxy while the server is starting: the request was not processed.
+const PROXY_RETRY = new Set([502, 503, 504]);
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Wakes a sleeping server in the background so the first real request does not wait for it. */
+export function warmUp() {
+  if (API_URL) fetchWithTimeout(`${API_URL}/health`, {}, DEFAULT_TIMEOUT_MS).catch(() => {});
+}
 
 export async function request<T>(path: string, opts: Options = {}): Promise<T> {
   if (!API_URL) throw new ApiError(0, 'not_configured', 'The app is not connected to a server.');
@@ -127,32 +153,69 @@ export async function request<T>(path: string, opts: Options = {}): Promise<T> {
         .join('&')
     : '';
   const url = `${API_URL}/v1${path}${qs ? `?${qs}` : ''}`;
+  const method = opts.method ?? (opts.body !== undefined || opts.blob ? 'POST' : 'GET');
+  // Safe to repeat if the connection drops: reads, idempotent writes, and photo uploads (a repeat
+  // at worst stores an unused copy). Other writes are only repeated when the proxy never passed them on.
+  const repeatable = method === 'GET' || method === 'PUT' || method === 'DELETE' || !!opts.blob;
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   const send = () => {
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.blob) headers['Content-Type'] = opts.contentType ?? 'application/octet-stream';
     if (opts.auth !== false && tokens) headers.Authorization = `Bearer ${tokens.accessToken}`;
-    return fetch(url, {
-      method: opts.method ?? (opts.body !== undefined || opts.form ? 'POST' : 'GET'),
-      headers,
-      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-    });
+    return fetchWithTimeout(
+      url,
+      { method, headers, body: opts.blob ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined) },
+      timeoutMs,
+    );
   };
 
   let res: Response;
-  try {
-    res = await send();
-    if (res.status === 401 && opts.auth !== false && (await refreshOnce())) res = await send();
-  } catch {
-    throw new ApiError(0, 'network', 'No connection. Check your internet and try again.');
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await send();
+      if (res.status === 401 && opts.auth !== false && (await refreshOnce())) res = await send();
+    } catch (e) {
+      const timedOut = e instanceof Error && e.name === 'AbortError';
+      if (repeatable && attempt < MAX_ATTEMPTS) {
+        await sleep(BACKOFF_MS[attempt] ?? 4000);
+        continue;
+      }
+      throw new ApiError(
+        0,
+        timedOut ? 'timeout' : 'network',
+        timedOut
+          ? 'The server is taking too long to answer. Try again in a moment.'
+          : 'No connection. Check your internet and try again.',
+      );
+    }
+    if (PROXY_RETRY.has(res.status) && attempt < MAX_ATTEMPTS) {
+      await sleep(BACKOFF_MS[attempt] ?? 4000);
+      continue;
+    }
+    break;
   }
 
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const data = text ? (JSON.parse(text) as unknown) : undefined;
+  // A proxy error page is HTML, not JSON: never let that crash the parse.
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = undefined;
+  }
   if (!res.ok) {
     const err = (data as ApiErrorBody | undefined)?.error;
-    throw new ApiError(res.status, err?.code ?? 'unknown', err?.message ?? 'Something went wrong. Try again.');
+    throw new ApiError(
+      res.status,
+      err?.code ?? 'unknown',
+      err?.message ??
+        (PROXY_RETRY.has(res.status)
+          ? 'The server is starting up. Try again in a moment.'
+          : 'Something went wrong. Try again.'),
+    );
   }
   return data as T;
 }

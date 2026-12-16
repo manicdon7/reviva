@@ -12,5 +12,8 @@ function resolveApiUrl(): string | null {
   return __DEV__ && host ? `http://${host}:4000` : null;
 }
 
+/** Where people can reach you about privacy or their data. Set EXPO_PUBLIC_SUPPORT_EMAIL for your build. */
+export const SUPPORT_EMAIL = process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? null;
+
 export const API_URL = resolveApiUrl();
 export const isConfigured = API_URL !== null;

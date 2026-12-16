@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
-import { Screen } from '@/components/Screen';
+import { LegalContent } from '@/components/LegalContent';
+import { Header, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { sendOtp, verifyOtp } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -15,6 +16,7 @@ export default function SignIn() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showLegal, setShowLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const send = async () => {
@@ -43,6 +45,26 @@ export default function SignIn() {
       setBusy(false);
     }
   };
+
+  if (showLegal) {
+    return (
+      <Screen
+        edges={['top', 'bottom']}
+        header={
+          <Header
+            title="Privacy and terms"
+            right={
+              <Button variant="ghost" size="sm" onPress={() => setShowLegal(false)}>
+                Close
+              </Button>
+            }
+          />
+        }
+      >
+        <LegalContent />
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
@@ -99,11 +121,26 @@ export default function SignIn() {
           </Button>
         </View>
       )}
+      <T v="caption" color="inkMuted" style={styles.legal}>
+        {'By continuing you agree to the '}
+        <T
+          v="caption"
+          color="accentText"
+          style={styles.link}
+          accessibilityRole="link"
+          onPress={() => setShowLegal(true)}
+        >
+          terms and privacy policy
+        </T>
+        .
+      </T>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  legal: { textAlign: 'center', paddingVertical: space[4] },
+  link: { textDecorationLine: 'underline' },
   content: { flexGrow: 1, justifyContent: 'center' },
   hero: { gap: space[3], paddingTop: space[8] },
   form: { gap: space[4] },

@@ -38,11 +38,16 @@ export async function pickPhoto(source: 'camera' | 'library', kind: PhotoKind = 
   return res.canceled ? null : (res.assets[0]?.uri ?? null);
 }
 
-/** Resize and compress on the device, then upload. Returns the media id. */
+/** Resize and compress on the device, then upload. Returns the media id. Each step says what went wrong. */
 export async function compressAndUpload(localUri: string, kind: PhotoKind = 'proof'): Promise<string> {
-  const ctx = ImageManipulator.manipulate(localUri);
-  ctx.resize({ width: WIDTH[kind] });
-  const image = await ctx.renderAsync();
-  const out = await image.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
-  return (await uploadPhoto(out.uri)).id;
+  let prepared: string;
+  try {
+    const ctx = ImageManipulator.manipulate(localUri);
+    ctx.resize({ width: WIDTH[kind] });
+    const image = await ctx.renderAsync();
+    prepared = (await image.saveAsync({ compress: 0.7, format: SaveFormat.JPEG })).uri;
+  } catch {
+    throw new Error('We could not prepare that photo. Try another one.');
+  }
+  return (await uploadPhoto(prepared)).id;
 }

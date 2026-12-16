@@ -53,7 +53,7 @@ cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory Mo
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
 npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
-cd server && npm run typecheck && npm test                  # API: 48 tests against an in-memory MongoDB
+cd server && npm run typecheck && npm test                  # API: 60 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -147,6 +147,21 @@ src/lib/          API client, auth, realtime   src/theme/       tokens from the 
 shared/api.ts     the HTTP contract            server/src/      routes, services, db, seed
 server/test/      API tests                   app.config.ts    build-time API URL and cleartext rule
 ```
+
+## Before you launch
+
+- **Hosting plan.** The free Render plan sleeps when idle and takes up to a minute to wake. The app waits
+  and retries, but real users should not. Use the Starter plan (`plan: starter` in `render.yaml`).
+- **SMS.** Twilio Verify must be configured (the server refuses to start in production without it), and
+  India needs its sender registration (DLT) sorted before real users can get codes.
+- **Database.** Turn on Atlas backups, and restrict Network Access to your host's IPs once you have a paid
+  plan with fixed ones.
+- **Privacy.** Set `EXPO_PUBLIC_SUPPORT_EMAIL` when you build, so the privacy screen shows a contact address.
+  Have the privacy and terms text in `src/components/LegalContent.tsx` reviewed, and host a public copy: the
+  Play Store asks for a privacy policy URL.
+- **Store release.** Build with EAS (`eas build`) or your own keystore. The APK in `dist/` is signed with a
+  debug key and is for testing only.
+- **Account deletion** is built in (Settings), as the stores require.
 
 ## Known limits
 
