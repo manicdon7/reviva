@@ -1,5 +1,4 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
-import { Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -23,9 +22,12 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Nunito_700Bold,
-    Nunito_800ExtraBold,
-    Nunito_900Black,
+    // Bundled in assets/fonts (SIL Open Font License): the display face and the dot-matrix numerals.
+    BricolageGrotesque_600SemiBold: require('../../assets/fonts/BricolageGrotesque_600SemiBold.ttf'),
+    BricolageGrotesque_700Bold: require('../../assets/fonts/BricolageGrotesque_700Bold.ttf'),
+    BricolageGrotesque_800ExtraBold: require('../../assets/fonts/BricolageGrotesque_800ExtraBold.ttf'),
+    Doto_700Bold: require('../../assets/fonts/Doto_700Bold.ttf'),
+    Doto_900Black: require('../../assets/fonts/Doto_900Black.ttf'),
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,

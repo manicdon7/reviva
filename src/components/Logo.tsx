@@ -1,17 +1,20 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 import { fonts, useTheme } from '@/theme';
+import { stampPath } from './Stamp';
 import { T } from './Text';
 
-// The Reviva mark: a quest marker, a bold slanted "!" with a gold dot. Drawn exactly as the design
-// system's reviva-mark.svg and reviva-app-icon.svg. Never straighten the slant, recolour the dot,
-// outline the mark or add a gradient. coral-bold is for the logo only.
+// The Reviva mark: a perforated postage stamp with a rising sun, tilted 6° like a stamp stuck on by
+// hand. "Revive" is a new day; the perforated edge says "collectible". Drawn in a 64 × 64 artboard.
+// Never straighten it, recolour the sun or add effects. Lilac dusk is the icon ground.
 
-/** The "!" stroke, in the 64 × 64 artboard. Drawn with a 4 pt round-joined stroke of its own colour. */
-const BAR = 'M31 11H42L36 40H28Z';
-/** The mark's own box inside the artboard (from reviva-mark.svg): 36 wide, 56 tall. */
-const MARK_BOX = { x: 14, y: 4, w: 36, h: 56 };
+const PAPER = '#FBF7F2';
+const PLUM = '#2A2238';
+const SUN = '#FF9F7A';
+const LILAC = '#CDBEFF';
+/** The stamp inside the 64 artboard. */
+const STAMP = stampPath(15, 13, 49, 51, 2.3, 5);
 
 /** Hides decorative artwork from screen readers on every platform. */
 function Decorative({ children }: { children: ReactNode }) {
@@ -22,64 +25,61 @@ function Decorative({ children }: { children: ReactNode }) {
   );
 }
 
-function Marker({ bar, dot }: { bar: string; dot: string }) {
+/** The stamp, sun and horizon, in the 64 artboard. */
+function StampArt({ paper, sun, ink }: { paper: string; sun: string; ink: string }) {
   return (
-    <>
-      <Path d={BAR} fill={bar} stroke={bar} strokeWidth={4} strokeLinejoin="round" />
-      <Circle cx={29.5} cy={51} r={6} fill={dot} />
-    </>
+    <G rotation={-6} origin="32, 32">
+      <Path d={STAMP} fill={paper} />
+      <Path d="M21 40A11 11 0 0 1 43 40Z" fill={sun} />
+      <Rect x={19} y={42.5} width={26} height={3} rx={1.5} fill={ink} />
+      <Rect x={30.5} y={19} width={3} height={5} rx={1.5} fill={sun} />
+      <Rect x={20.5} y={23.5} width={3} height={5} rx={1.5} fill={sun} rotation={-45} origin="22, 26" />
+      <Rect x={40.5} y={23.5} width={3} height={5} rx={1.5} fill={sun} rotation={45} origin="42, 26" />
+    </G>
   );
 }
 
-/** The mark alone on a transparent ground: coral-bold "!" and an xp-gold dot. `height` sets its size. */
+/** The mark alone: the stamp on a transparent ground. `height` sets its size. */
 export function Mark({ height = 40 }: { height?: number }) {
-  const { c } = useTheme();
-  const width = (height * MARK_BOX.w) / MARK_BOX.h;
   return (
     <Decorative>
-      <Svg width={width} height={height} viewBox={`${MARK_BOX.x} ${MARK_BOX.y} ${MARK_BOX.w} ${MARK_BOX.h}`}>
-        <Marker bar={c.coralBold} dot={c.xpGold} />
+      <Svg width={height} height={height} viewBox="10 8 44 48">
+        <StampArt paper="#FFFFFF" sun={SUN} ink={PLUM} />
       </Svg>
     </Decorative>
   );
 }
 
-/** The app icon: white "!" and a sunny dot on a coral-bold squircle (dark: coral-bold "!" and gold dot on ink). */
+/** The app icon: a paper stamp with a sunrise on a lilac squircle (dark: a peach stamp on plum). */
 export function AppIcon({ size = 64 }: { size?: number }) {
   const { scheme } = useTheme();
   const dark = scheme === 'dark';
   return (
     <Decorative>
       <Svg width={size} height={size} viewBox="0 0 64 64">
-        <Rect width={64} height={64} rx={14.3} fill={dark ? '#1C1B22' : '#FF5A36'} />
-        <Marker bar={dark ? '#FF5A36' : '#FFFFFF'} dot={dark ? '#FFC93D' : '#FFE58A'} />
+        <Rect width={64} height={64} rx={14.3} fill={dark ? PLUM : LILAC} />
+        <StampArt paper={dark ? '#FFC9B5' : PAPER} sun={dark ? PLUM : SUN} ink={PLUM} />
       </Svg>
     </Decorative>
   );
 }
 
-/**
- * The mark to the left of the lowercase "reviva" wordmark (weight 800, -2% tracking, in ink). Per the
- * brand book the mark spans the wordmark's cap height plus descender, with a gap of half its width.
- */
+/** The app icon beside the lowercase "reviva" wordmark in Bricolage Grotesque ExtraBold. */
 export function Wordmark({ size = 28 }: { size?: number }) {
-  // Nunito's cap height is about 0.705 em and its descender about 0.25 em.
-  const markHeight = size * 0.955;
-  const markWidth = (markHeight * MARK_BOX.w) / MARK_BOX.h;
   return (
     <View
-      style={[styles.row, { gap: markWidth / 2 }]}
+      style={[styles.row, { gap: size * 0.32 }]}
       accessible
       accessibilityRole="header"
       accessibilityLabel="Reviva"
     >
-      <Mark height={markHeight} />
+      <AppIcon size={Math.round(size * 1.2)} />
       <T
         style={{
           fontFamily: fonts.display800,
           fontSize: size,
-          lineHeight: size * 1.2,
-          letterSpacing: -size * 0.02,
+          lineHeight: size * 1.15,
+          letterSpacing: -size * 0.035,
         }}
       >
         reviva
