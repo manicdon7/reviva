@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -12,12 +11,14 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { space, useTheme } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { Wordmark } from './Logo';
+import { FadeIn, Squish } from './motion';
 import { T } from './Text';
 
 /**
- * One column, 480 px max, on white. `padded` (default) adds the 16 px gutter and 24 px between
+ * One column, 480 px max, on the warm cream surface. Content rises in softly when the screen opens. `padded` (default) adds the 16 px gutter and 24 px between
  * sections; list screens turn it off and let each row pad itself, edge to edge like the kit.
  */
 export function Screen({
@@ -50,15 +51,21 @@ export function Screen({
       keyboardShouldPersistTaps="handled"
       refreshControl={
         onRefresh ? (
-          <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={c.inkMuted} />
+          <RefreshControl
+            refreshing={!!refreshing}
+            onRefresh={onRefresh}
+            tintColor={c.coral}
+            colors={[c.brand, c.coral, c.xpGold]}
+            progressBackgroundColor={c.surfaceRaised}
+          />
         ) : undefined
       }
     >
-      <View style={column}>{children}</View>
+      <FadeIn style={column}>{children}</FadeIn>
     </ScrollView>
   ) : (
     <View style={[styles.content, styles.fill, contentStyle]}>
-      <View style={[column, styles.fill]}>{children}</View>
+      <FadeIn style={[column, styles.fill]}>{children}</FadeIn>
     </View>
   );
   return (
@@ -77,25 +84,41 @@ export function Screen({
 }
 
 /**
- * A 48 px bar: the screen's name on the left (Archivo 24), icon buttons on the right.
- * With `back`, a chevron and a smaller title.
+ * A 56 px bar: the screen's name on the left in the rounded display face, icon buttons on the right.
+ * With `back`, a round chevron button and a smaller title. With `brand`, the Reviva wordmark.
  */
-export function Header({ title, back, right }: { title: string; back?: boolean; right?: ReactNode }) {
+export function Header({
+  title,
+  back,
+  right,
+  brand,
+}: {
+  title: string;
+  back?: boolean;
+  right?: ReactNode;
+  brand?: boolean;
+}) {
   const router = useRouter();
+  const { c } = useTheme();
   return (
     <View style={styles.header}>
       {back ? (
-        <Pressable
+        <Squish
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Back"
-          style={styles.iconBtn}
+          scaleTo={0.9}
+          style={[styles.round, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}
         >
-          <Icon name="chevron-left" size={28} />
-        </Pressable>
+          <Icon name="chevron-left" size={26} />
+        </Squish>
       ) : null}
-      {title ? (
+      {brand ? (
+        <View style={styles.flex}>
+          <Wordmark size={26} />
+        </View>
+      ) : title ? (
         <T v={back ? 'display-md' : 'display-lg'} style={styles.flex} numberOfLines={1} accessibilityRole="header">
           {title}
         </T>
@@ -122,16 +145,17 @@ export function IconButton({
 }) {
   const { c } = useTheme();
   return (
-    <Pressable
+    <Squish
       onPress={onPress}
       hitSlop={4}
       accessibilityRole="button"
       accessibilityLabel={label}
+      scaleTo={0.88}
       style={styles.iconBtn}
     >
       <Icon name={icon} size={24} color={color ?? 'ink'} />
-      {badge ? <View style={[styles.dot, { backgroundColor: c.brand, borderColor: c.surface }]} /> : null}
-    </Pressable>
+      {badge ? <View style={[styles.dot, { backgroundColor: c.coral, borderColor: c.surface }]} /> : null}
+    </Squish>
   );
 }
 
@@ -162,6 +186,32 @@ export function Section({
   );
 }
 
+/** A rounded white card on the cream surface, with the brand's one shadow. */
+export function Card({
+  children,
+  style,
+  padded = true,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  padded?: boolean;
+}) {
+  const { c, shadow } = useTheme();
+  return (
+    <View
+      style={[
+        styles.card,
+        shadow.card,
+        { backgroundColor: c.surfaceRaised, borderColor: c.line },
+        padded && styles.cardPad,
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 /** A hairline between rows. */
 export function Divider() {
   const { c } = useTheme();
@@ -178,15 +228,26 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 48,
+    minHeight: 56,
     paddingLeft: space[4],
     paddingRight: space[2],
-    gap: space[1],
+    gap: space[2],
   },
   actions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  round: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: -space[1],
+  },
   dot: { position: 'absolute', top: 9, right: 9, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   section: { gap: space[3] },
+  card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth * 2 },
+  cardPad: { padding: space[4], gap: space[3] },
   sectionHead: { flexDirection: 'row', alignItems: 'center', minHeight: 24 },
   inset: { paddingHorizontal: space[4] },
   footer: { paddingHorizontal: space[4], paddingVertical: space[3], borderTopWidth: 1, alignItems: 'center' },
