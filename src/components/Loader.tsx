@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { space, useTheme } from '@/theme';
+import { space } from '@/theme';
 import { useReduceMotion } from './motion';
 import { stampPath } from './Stamp';
 import { T } from './Text';
@@ -23,13 +23,11 @@ const span = (t: Animated.Value, a: number, b: number, from = 0, to = 1) =>
   t.interpolate({ inputRange: [0, a / CYCLE, b / CYCLE, 1], outputRange: [from, from, to, to] });
 
 export function StampLoader({ size = 96, ground = true }: { size?: number; ground?: boolean }) {
-  const { scheme } = useTheme();
   const reduce = useReduceMotion();
   const [t] = useState(() => new Animated.Value(reduce ? 0.7 : 0));
   const k = size / 64;
-  const dark = scheme === 'dark' && ground;
-  const paper = dark ? '#FFC9B5' : PAPER;
-  const sun = dark ? PLUM : SUN;
+  const paper = PAPER;
+  const sun = SUN;
 
   useEffect(() => {
     if (reduce) {
@@ -57,7 +55,7 @@ export function StampLoader({ size = 96, ground = true }: { size?: number; groun
     <View style={{ width: size, height: size }} accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
       {ground ? (
         <Svg width={size} height={size} viewBox="0 0 64 64" style={StyleSheet.absoluteFill}>
-          <Rect width={64} height={64} rx={14.3} fill={dark ? PLUM : LILAC} />
+          <Rect width={64} height={64} rx={14.3} fill={LILAC} />
         </Svg>
       ) : null}
       <Animated.View style={[StyleSheet.absoluteFill, { opacity, transform: [{ scale }, { rotate: '-6deg' }] }]}>

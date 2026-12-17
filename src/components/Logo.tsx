@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
-import { fonts, useTheme } from '@/theme';
+import { fonts } from '@/theme';
 import { stampPath } from './Stamp';
 import { T } from './Text';
 
@@ -50,21 +50,19 @@ export function Mark({ height = 40 }: { height?: number }) {
   );
 }
 
-/** The app icon: a paper stamp with a sunrise on a lilac squircle (dark: a peach stamp on plum). */
+/** The app icon: a paper stamp with a sunrise on a lilac squircle, the same in light and dark. */
 export function AppIcon({ size = 64 }: { size?: number }) {
-  const { scheme } = useTheme();
-  const dark = scheme === 'dark';
   return (
     <Decorative>
       <Svg width={size} height={size} viewBox="0 0 64 64">
-        <Rect width={64} height={64} rx={14.3} fill={dark ? PLUM : LILAC} />
-        <StampArt paper={dark ? '#FFC9B5' : PAPER} sun={dark ? PLUM : SUN} ink={PLUM} />
+        <Rect width={64} height={64} rx={14.3} fill={LILAC} />
+        <StampArt paper={PAPER} sun={SUN} ink={PLUM} />
       </Svg>
     </Decorative>
   );
 }
 
-/** The app icon beside the lowercase "reviva" wordmark in Bricolage Grotesque ExtraBold. */
+/** The app icon beside the lowercase "reviva" wordmark in Instrument Sans Bold. */
 export function Wordmark({ size = 28 }: { size?: number }) {
   return (
     <View style={[styles.row, { gap: size * 0.32 }]} accessible accessibilityRole="header" accessibilityLabel="Reviva">
