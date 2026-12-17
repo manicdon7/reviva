@@ -24,6 +24,15 @@ const schema = z
       .regex(/^\d{6}$/)
       .optional()
       .or(z.literal('')),
+    // Blomp (S3-compatible) storage for photos and videos. Optional: without it, photos stay in MongoDB
+    // and video upload is switched off. The bucket and keys come from your Blomp account.
+    BLOMP_ENDPOINT: z.url().default('https://storage.blomp.com'),
+    BLOMP_REGION: z.string().default('us-east-1'),
+    BLOMP_BUCKET: z.string().optional(),
+    BLOMP_ACCESS_KEY: z.string().optional(),
+    BLOMP_SECRET_KEY: z.string().optional(),
+    // direct: phones upload straight to Blomp. proxy: they upload through this API (use it if direct fails).
+    BLOMP_UPLOAD_MODE: z.enum(['direct', 'proxy']).default('direct'),
     EXPO_ACCESS_TOKEN: z.string().optional(),
     CORS_ORIGINS: z.string().optional(),
     // Where the download page sends people (a public APK link). Defaults to public/release.json.
@@ -55,6 +64,17 @@ const schema = z
               phones: env.TEST_PHONES.split(',')
                 .map((n) => n.replace(/[^\d+]/g, ''))
                 .filter(Boolean),
+            }
+          : null,
+      storage:
+        env.BLOMP_BUCKET && env.BLOMP_ACCESS_KEY && env.BLOMP_SECRET_KEY
+          ? {
+              endpoint: env.BLOMP_ENDPOINT,
+              region: env.BLOMP_REGION,
+              bucket: env.BLOMP_BUCKET,
+              accessKey: env.BLOMP_ACCESS_KEY,
+              secretKey: env.BLOMP_SECRET_KEY,
+              mode: env.BLOMP_UPLOAD_MODE,
             }
           : null,
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,

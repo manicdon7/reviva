@@ -7,6 +7,8 @@ import { migrateLegacyActivities } from './services/activities.js';
 import { devOtp, twilioOtp, withTestNumbers } from './services/otp.js';
 import { expoPush } from './services/push.js';
 import { realtimeHub } from './services/realtime.js';
+import { purgeStaleUploads } from './services/mediaStore.js';
+import { memoryStorage, s3Storage } from './services/storage.js';
 import { tokenService } from './services/tokens.js';
 
 async function main() {
@@ -22,6 +24,11 @@ async function main() {
     get: (_t, prop) => (log as unknown as Record<string | symbol, unknown>)[prop],
   });
 
+  const storage = config.storage
+    ? s3Storage(config.storage)
+    : process.env.MEDIA_STORAGE === 'memory'
+      ? memoryStorage()
+      : null;
   const app = await buildApp({
     config,
     db,
@@ -33,8 +40,11 @@ async function main() {
     hub: realtimeHub(),
     push: expoPush(db, lazyLog, config.expoAccessToken),
     clock: systemClock,
+    storage,
   });
   log = app.log;
+  // Unfinished uploads older than a day are removed hourly.
+  setInterval(() => void purgeStaleUploads(db, storage, new Date()).catch(() => {}), 60 * 60 * 1000).unref();
   app.log.info({ seeded, migrated }, 'library ready');
 
   if (!config.twilio)

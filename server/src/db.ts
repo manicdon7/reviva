@@ -78,10 +78,25 @@ export type PostDoc = {
   visibility: Visibility;
   location: GeoPoint | null;
   reactionCounts: Record<ReactionType, number>;
+  mediaKind?: 'image' | 'video'; // missing on older posts, which are photos
+  thumbId?: ObjectId | null; // a photo shown in place of a video in grids and previews
   commentCount: number;
   counted?: boolean; // false when this post did not move quest progress (the quest was already complete)
   editedAt?: Date | null;
   createdAt: Date;
+};
+
+/** A photo or video kept in object storage (Blomp). Older photos live in GridFS and have no row here. */
+export type MediaItemDoc = {
+  _id: ObjectId;
+  ownerId: ObjectId;
+  kind: 'image' | 'video';
+  contentType: string;
+  key: string;
+  size: number;
+  status: 'pending' | 'ready';
+  createdAt: Date;
+  readyAt?: Date;
 };
 
 export type ReactionDoc = { _id: ObjectId; postId: ObjectId; userId: ObjectId; type: ReactionType; createdAt: Date };
@@ -168,6 +183,7 @@ export function collections(db: Db) {
     reactions: db.collection<ReactionDoc>('reactions'),
     comments: db.collection<CommentDoc>('comments'),
     saves: db.collection<SaveDoc>('saves'),
+    mediaItems: db.collection<MediaItemDoc>('mediaItems'),
     conversations: db.collection<ConversationDoc>('conversations'),
     messages: db.collection<MessageDoc>('messages'),
     meetups: db.collection<MeetupDoc>('meetups'),
@@ -214,6 +230,8 @@ export async function ensureIndexes(d: Collections) {
     d.posts.createIndex({ mediaId: 1 }),
     d.reactions.createIndex({ postId: 1, userId: 1, type: 1 }, { unique: true }),
     d.comments.createIndex({ postId: 1, createdAt: 1 }),
+    d.mediaItems.createIndex({ ownerId: 1, createdAt: -1 }),
+    d.mediaItems.createIndex({ status: 1, createdAt: 1 }),
     d.saves.createIndex({ userId: 1, postId: 1 }, { unique: true }),
     d.saves.createIndex({ userId: 1, createdAt: -1 }),
     d.saves.createIndex({ postId: 1 }),

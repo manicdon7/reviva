@@ -7,6 +7,7 @@ import { loadConfig } from '../src/config.js';
 import { collections, ensureIndexes, type Database } from '../src/db.js';
 import { seed } from '../src/seed/seed.js';
 import { devOtp } from '../src/services/otp.js';
+import { memoryStorage } from '../src/services/storage.js';
 import { noopPush, type PushMessage } from '../src/services/push.js';
 import { realtimeHub } from '../src/services/realtime.js';
 import { tokenService } from '../src/services/tokens.js';
@@ -19,10 +20,13 @@ export type TestCtx = {
   /** Tests move time by setting this. */
   clock: { now: Date };
   pushes: { userId: string; message: PushMessage }[];
+  /** Set when started with `{ storage: true }`: photos and videos go to this in-memory store. */
+  storage: ReturnType<typeof memoryStorage> | null;
   stop: () => Promise<void>;
 };
 
-export async function startApp(): Promise<TestCtx> {
+export async function startApp(opts: { storage?: boolean } = {}): Promise<TestCtx> {
+  const storage = opts.storage ? memoryStorage() : null;
   const mongo = await MongoMemoryServer.create();
   const client = await MongoClient.connect(mongo.getUri());
   const raw = client.db('reviva-test');
@@ -48,6 +52,7 @@ export async function startApp(): Promise<TestCtx> {
       hub: realtimeHub(),
       push: { ...noopPush, notify: (userId, message) => pushes.push({ userId: userId.toHexString(), message }) },
       clock: () => clock.now,
+      storage,
     },
     false,
   );
@@ -57,6 +62,7 @@ export async function startApp(): Promise<TestCtx> {
     db,
     clock,
     pushes,
+    storage,
     stop: async () => {
       await app.close();
       await client.close();

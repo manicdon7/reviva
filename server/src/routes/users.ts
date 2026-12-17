@@ -54,7 +54,13 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
       meetupCount,
       xp: xpTotal[0]?.xp ?? 0,
       completedQuests: done.map((uq) => toUserQuest(uq, uq.quest)),
-      posts: posts.map((p) => ({ id: p.id, mediaUrl: p.mediaUrl, activity: p.activity, createdAt: p.createdAt })),
+      posts: posts.map((p) => ({
+        id: p.id,
+        mediaUrl: p.thumbUrl ?? p.mediaUrl,
+        mediaKind: p.mediaKind,
+        activity: p.activity,
+        createdAt: p.createdAt,
+      })),
     };
   });
 }

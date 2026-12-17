@@ -104,7 +104,7 @@ export const ACTIVITY_ALIASES: Record<string, string> = {
   museum: 'museum visits',
   'board game': 'board games',
   puzzle: 'puzzles',
-  'jigsaw': 'puzzles',
+  jigsaw: 'puzzles',
   'deep breathing': 'breathing',
   pranayama: 'breathing',
   'phone detox': 'digital detox',
@@ -127,10 +127,10 @@ export const ACTIVITY_ALIASES: Record<string, string> = {
   'karate kid': 'karate',
   martial: 'karate',
   'martial arts': 'karate',
-  'calisthenic': 'calisthenics',
+  calisthenic: 'calisthenics',
   'push ups': 'calisthenics',
   'meal planning': 'meal prep',
-  'sunrise': 'sunrise watching',
+  sunrise: 'sunrise watching',
 };
 
 export const MAX_INTERESTS = 20;
@@ -344,7 +344,7 @@ export type PublicProfile = {
   /** Lifetime XP from finished quests. Optional: older servers leave it out. */
   xp?: number;
   completedQuests: UserQuest[];
-  posts: { id: string; mediaUrl: string; activity: Activity; createdAt: string }[];
+  posts: { id: string; mediaUrl: string; mediaKind: MediaKind; activity: Activity; createdAt: string }[];
 };
 
 // --- Quests -----------------------------------------------------------------
@@ -389,6 +389,32 @@ export type QuestProgress = {
   longest: number;
 };
 
+// --- Media ------------------------------------------------------------------
+
+export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 60;
+
+export type MediaKind = 'image' | 'video';
+
+/** What the server can do right now. Video needs object storage to be set up. */
+export type MediaConfig = {
+  storage: boolean;
+  video: boolean;
+  maxImageBytes: number;
+  maxVideoBytes: number;
+  maxVideoSeconds: number;
+};
+
+/** Where to send a file: PUT the bytes to `uploadUrl` with `headers`. `direct` means a storage URL (no sign-in header). */
+export type MediaUpload = {
+  id: string;
+  uploadUrl: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  direct: boolean;
+};
+
 // --- Posts ------------------------------------------------------------------
 
 export type Coords = { lat: number; lng: number };
@@ -396,6 +422,8 @@ export type Coords = { lat: number; lng: number };
 export type CreatePostRequest = {
   userQuestId: string;
   mediaId: string;
+  /** For a video: a still image shown in grids and previews. */
+  thumbMediaId?: string | null;
   caption: string | null;
   feelingTag: string | null;
   visibility: Visibility;
@@ -410,6 +438,9 @@ export type FeedPost = {
   activity: Activity;
   questTitle: string | null;
   mediaUrl: string;
+  mediaKind: MediaKind;
+  /** A still for a video (grids, previews); null for photos. */
+  thumbUrl: string | null;
   caption: string | null;
   feelingTag: string | null;
   visibility: Visibility;
