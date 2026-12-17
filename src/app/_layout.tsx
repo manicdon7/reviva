@@ -1,10 +1,5 @@
-import { Archivo_700Bold, Archivo_800ExtraBold } from '@expo-google-fonts/archivo';
-import {
-  PublicSans_400Regular,
-  PublicSans_500Medium,
-  PublicSans_600SemiBold,
-  PublicSans_700Bold,
-} from '@expo-google-fonts/public-sans';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black } from '@expo-google-fonts/nunito';
 import { useFonts } from 'expo-font';
 import { Stack, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -13,6 +8,8 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { Illustration } from '@/components/Illustration';
+import { Wordmark } from '@/components/Logo';
 import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { CelebrationProvider } from '@/lib/celebrate';
@@ -26,12 +23,13 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Archivo_700Bold,
-    Archivo_800ExtraBold,
-    PublicSans_400Regular,
-    PublicSans_500Medium,
-    PublicSans_600SemiBold,
-    PublicSans_700Bold,
+    Nunito_700Bold,
+    Nunito_800ExtraBold,
+    Nunito_900Black,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
   });
   if (!fontsLoaded && !fontError) return null;
   return (
@@ -75,15 +73,23 @@ function Navigator() {
     <UnreadProvider enabled={signedIn && onboarded}>
       <CelebrationProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.surface } }}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: c.surface },
+            // The iOS push on both platforms; sheets rise from the bottom.
+            animation: 'ios_from_right',
+            gestureEnabled: true,
+          }}
+        >
           <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="sign-in" />
+            <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
           </Stack.Protected>
           <Stack.Protected guard={signedIn && !onboarded}>
-            <Stack.Screen name="onboarding" />
+            <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
           </Stack.Protected>
           <Stack.Protected guard={signedIn && onboarded}>
-            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
             <Stack.Screen name="quest/[id]" />
             <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
             <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
@@ -110,7 +116,7 @@ function NotConfigured() {
   }, []);
   return (
     <View style={[styles.center, { backgroundColor: c.surface }]}>
-      <T v="display-lg">Reviva</T>
+      <Wordmark />
       <T v="body" color="inkMuted" style={styles.text}>
         The app does not know where the Reviva server is. Set EXPO_PUBLIC_API_URL in .env, then restart with npx expo
         start --clear.
@@ -140,6 +146,7 @@ function CrashScreen({ message, retry }: { message: string; retry: () => Promise
   const { c } = useTheme();
   return (
     <View style={[styles.center, { backgroundColor: c.surface }]}>
+      <Illustration scene="trail" size={140} />
       <T v="display-lg">Something went wrong</T>
       <T v="body" color="inkMuted" style={styles.text}>
         Reviva hit a problem and could not show this screen. Your data is safe. Try again, and if it keeps happening,
