@@ -1,14 +1,15 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice, SwitchRow } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { createPost, getProfile, getThisWeek, getUserQuest } from '@/lib/api';
-import { activityIcon, FEELINGS } from '@/lib/activities';
+import { addCustomQuest, createPost, getProfile, getThisWeek, getUserQuest } from '@/lib/api';
+import { activityIcon, FEELINGS, type Activity } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { useCelebrate } from '@/lib/celebrate';
 import { errorText } from '@/lib/format';
@@ -27,6 +28,15 @@ export default function NewPost() {
   const [uq, setUq] = useState<UserQuest | null>(null);
   // Opened from the Post proof tab without a quest: choose one of this week's open quests.
   const [choices, setChoices] = useState<UserQuest[] | null>(null);
+  // "Something else": proof of a thing that isn't one of this week's quests. Posting turns it into a
+  // one-time quest of your own, so it still earns a stamp, XP and a streak day.
+  const [other, setOther] = useState(false);
+  const [otherTitle, setOtherTitle] = useState('');
+  const [otherActivity, setOtherActivity] = useState<Activity>(
+    profile?.goal?.category ?? profile?.interests[0]?.activity ?? 'running',
+  );
+  // The quest made for "Something else", kept so a retry after a failed upload doesn't make another.
+  const madeFor = useRef<{ key: string; uq: UserQuest } | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [feeling, setFeeling] = useState<string | null>(null);
@@ -46,7 +56,9 @@ export default function NewPost() {
       .then((week) => {
         const open = week.filter((q) => q.status !== 'completed');
         setChoices(open);
-        setUq(open.find((q) => q.status === 'active') ?? open[0] ?? null);
+        const first = open.find((q) => q.status === 'active') ?? open[0] ?? null;
+        setUq(first);
+        if (!first) setOther(true);
       })
       .catch((e) => setError(errorText(e)));
   }, [uqId]);
@@ -65,14 +77,23 @@ export default function NewPost() {
 
   const post = async () => {
     if (!photo) return setError('Add a photo to post your proof.');
-    if (!me || !uq) return;
+    const what = otherTitle.trim();
+    if (other && what.length < 3) return setError('Say what you did, like "Tried a pottery class".');
+    if (!me || (!other && !uq)) return;
     setBusy(true);
     setError(null);
     try {
+      let target = uq;
+      if (other) {
+        const key = `${what}|${otherActivity}`;
+        if (madeFor.current?.key !== key) madeFor.current = { key, uq: await addCustomQuest(what, otherActivity, 1) };
+        target = madeFor.current.uq;
+      }
+      if (!target) return setBusy(false);
       const coords = shareArea ? await getCoords().catch(() => null) : null;
       const mediaId = await compressAndUpload(photo);
       const { progress } = await createPost({
-        userQuestId: uq.id,
+        userQuestId: target.id,
         mediaId,
         caption: caption.trim() || null,
         feelingTag: feeling,
@@ -90,12 +111,12 @@ export default function NewPost() {
       void refreshMe(); // the streak on your profile moves straight away
       if (progress)
         celebrate({
-          title: uq.quest.title,
+          title: target.quest.title,
           progress: { done: progress.progress, target: progress.target },
           streak: progress.streak,
           completed,
-          activity: uq.quest.activity,
-          xp: uq.quest.xp,
+          activity: target.quest.activity,
+          xp: target.quest.xp,
           totalXp,
         });
     } catch (e) {
@@ -108,7 +129,7 @@ export default function NewPost() {
     <Screen
       edges={['top', 'bottom']}
       footer={
-        <Button block onPress={post} loading={busy} disabled={!uq}>
+        <Button block onPress={post} loading={busy} disabled={!uq && !other}>
           Post proof
         </Button>
       }
@@ -118,25 +139,57 @@ export default function NewPost() {
         <Section title="Which quest?">
           {choices.length === 0 ? (
             <T v="body-sm" color="inkMuted">
-              Every quest this week is done. Add your own from Today to keep going.
+              Every quest this week is done. Post anything else you did below.
             </T>
-          ) : (
-            <View style={styles.row}>
-              {choices.map((q) => (
-                <Chip
-                  key={q.id}
-                  icon={activityIcon(q.quest.activity)}
-                  selected={uq?.id === q.id}
-                  onPress={() => setUq(q)}
-                >
-                  {q.quest.title}
-                </Chip>
-              ))}
-            </View>
-          )}
+          ) : null}
+          <View style={styles.row}>
+            {choices.map((q) => (
+              <Chip
+                key={q.id}
+                icon={activityIcon(q.quest.activity)}
+                selected={!other && uq?.id === q.id}
+                onPress={() => {
+                  setUq(q);
+                  setOther(false);
+                  setError(null);
+                }}
+              >
+                {q.quest.title}
+              </Chip>
+            ))}
+            <Chip
+              icon="sparkles"
+              selected={other}
+              onPress={() => {
+                setOther(true);
+                setError(null);
+              }}
+            >
+              Something else
+            </Chip>
+          </View>
         </Section>
       ) : uq ? (
         <T v="display-md">{uq.quest.title}</T>
+      ) : null}
+
+      {other ? (
+        <>
+          <Field
+            label="What did you do?"
+            placeholder="Tried a pottery class"
+            value={otherTitle}
+            onChangeText={(t) => {
+              setOtherTitle(t);
+              setError(null);
+            }}
+            maxLength={80}
+            hint="It goes in your passport as a one-time quest, with a stamp and XP."
+          />
+          <Section title="Activity">
+            <ActivityPicker selected={[otherActivity]} onToggle={setOtherActivity} />
+          </Section>
+        </>
       ) : null}
 
       {photo ? (
