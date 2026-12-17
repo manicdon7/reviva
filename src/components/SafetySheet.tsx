@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { block, report } from '@/lib/api';
 import { confirm, notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import type { ReportTarget } from '@shared/api';
-import { radius, space, useTheme } from '@/theme';
+import { space } from '@/theme';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { Field } from './Field';
+import { Sheet } from './Sheet';
 import { T } from './Text';
 
 const REASONS = ['Fake or misleading', 'Harassment', 'Unsafe meetup', 'Spam', 'Something else'];
@@ -24,7 +25,6 @@ export function SafetySheet({
   onClose: () => void;
   onBlocked?: () => void;
 }) {
-  const { c, shadow } = useTheme();
   const [reason, setReason] = useState<string | null>(null);
   const [details, setDetails] = useState('');
   const [busy, setBusy] = useState(false);
@@ -70,9 +70,8 @@ export function SafetySheet({
   };
 
   return (
-    <Modal visible={!!target} transparent animationType="slide" onRequestClose={close}>
-      <Pressable style={styles.scrim} onPress={close} accessibilityLabel="Close" />
-      <View style={[styles.sheet, shadow.sheet, { backgroundColor: c.surfaceRaised }]}>
+    <Sheet visible={!!target} onClose={close}>
+      <View style={styles.body}>
         <T v="display-md">Report</T>
         <T v="body-sm" color="inkMuted">
           What is wrong? Your report is private.
@@ -100,18 +99,11 @@ export function SafetySheet({
           Cancel
         </Button>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: space[4],
-    paddingBottom: space[6],
-    gap: space[3],
-  },
+  body: { padding: space[4], paddingTop: space[2], gap: space[3] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });

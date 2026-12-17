@@ -1,6 +1,7 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { radius, space, useTheme } from '@/theme';
+import { StyleSheet, View } from 'react-native';
+import { space } from '@/theme';
 import { Button } from './Button';
+import { Sheet } from './Sheet';
 import { T } from './Text';
 import type { IconName } from './Icon';
 
@@ -22,11 +23,9 @@ export function ActionSheet({
   actions: SheetAction[] | null;
   onClose: () => void;
 }) {
-  const { c, shadow } = useTheme();
   return (
-    <Modal visible={!!actions} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close menu" />
-      <View style={[styles.sheet, shadow.sheet, { backgroundColor: c.surfaceRaised }]}>
+    <Sheet visible={!!actions} onClose={onClose} closeLabel="Close menu">
+      <View style={styles.body}>
         {title ? (
           <T v="caption" color="inkMuted" numberOfLines={1}>
             {title}
@@ -50,17 +49,10 @@ export function ActionSheet({
           Cancel
         </Button>
       </View>
-    </Modal>
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: {
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    padding: space[4],
-    paddingBottom: space[6],
-    gap: space[2],
-  },
+  body: { padding: space[4], paddingTop: space[2], gap: space[2] },
 });

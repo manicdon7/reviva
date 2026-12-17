@@ -1,13 +1,14 @@
 import type { FeedPost } from '@shared/api';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { editPost } from '@/lib/api';
 import { FEELINGS } from '@/lib/activities';
 import { errorText } from '@/lib/format';
-import { radius, space, useTheme } from '@/theme';
+import { space } from '@/theme';
 import { Button } from './Button';
 import { Chip } from './Chip';
 import { Field, SwitchRow } from './Field';
+import { Sheet } from './Sheet';
 import { T } from './Text';
 
 /** Change a post's caption, feeling or who can see it. The photo and quest stay as they were. */
@@ -20,16 +21,10 @@ export function EditPostSheet({
   onClose: () => void;
   onSaved: (post: FeedPost) => void;
 }) {
-  const { c, shadow } = useTheme();
   return (
-    <Modal visible={!!post} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
-        <View style={[styles.sheet, shadow.sheet, { backgroundColor: c.surfaceRaised }]}>
-          {post ? <Form key={post.id} post={post} onClose={onClose} onSaved={onSaved} /> : null}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Sheet visible={!!post} onClose={onClose}>
+      {post ? <Form key={post.id} post={post} onClose={onClose} onSaved={onSaved} /> : null}
+    </Sheet>
   );
 }
 
@@ -96,9 +91,6 @@ function Form({ post, onClose, onSaved }: { post: FeedPost; onClose: () => void;
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, justifyContent: 'flex-end' },
-  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, maxHeight: '90%' },
-  body: { padding: space[4], paddingBottom: space[6], gap: space[3] },
+  body: { padding: space[4], paddingTop: space[2], gap: space[3] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });
