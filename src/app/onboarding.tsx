@@ -1,5 +1,5 @@
 import { MAX_INTERESTS, type SkillLevel } from '@shared/api';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
@@ -12,6 +12,7 @@ import { UsernameField, type UsernameState } from '@/components/UsernameField';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { completeOnboarding, updateMe } from '@/lib/api';
+import type { InputInstance } from '@/lib/keyboard';
 import { activityIcon, activityLabel, goalIdeas } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
@@ -82,6 +83,7 @@ function ChooseUsername() {
 }
 
 function Steps() {
+  const usernameInput = useRef<InputInstance>(null);
   const { setMe } = useAuth();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
@@ -194,8 +196,16 @@ function Steps() {
             autoComplete="name"
             maxLength={40}
             autoFocus
+            returnKeyType="next"
+            onSubmitEditing={() => usernameInput.current?.focus()}
           />
-          <UsernameField value={username} onChangeText={setUsername} onState={setUsernameState} />
+          <UsernameField
+            inputRef={usernameInput}
+            value={username}
+            onChangeText={setUsername}
+            onState={setUsernameState}
+            onSubmitEditing={() => usernameInput.current?.blur()}
+          />
         </Question>
       )}
 

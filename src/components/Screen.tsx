@@ -1,16 +1,9 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollParent, type ScrollInstance } from '@/lib/keyboard';
+import { KeyboardAvoid } from './KeyboardAvoid';
 import { radius, space, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
 import { Wordmark } from './Logo';
@@ -44,11 +37,14 @@ export function Screen({
   footer?: ReactNode;
 }) {
   const { c } = useTheme();
+  const scrollRef = useRef<ScrollInstance>(null);
   const column = [styles.column, padded ? styles.padded : null];
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={[styles.content, contentStyle]}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
       refreshControl={
         onRefresh ? (
           <RefreshControl
@@ -70,15 +66,17 @@ export function Screen({
   );
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: c.surface }]}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {header ? <View style={styles.headerWrap}>{header}</View> : null}
-        {body}
-        {footer ? (
-          <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.surface }]}>
-            <View style={styles.footerColumn}>{footer}</View>
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
+      <ScrollParent.Provider value={scrollRef}>
+        <KeyboardAvoid reservesBottomInset={edges.includes('bottom')}>
+          {header ? <View style={styles.headerWrap}>{header}</View> : null}
+          {body}
+          {footer ? (
+            <View style={[styles.footer, { borderTopColor: c.line, backgroundColor: c.surface }]}>
+              <View style={styles.footerColumn}>{footer}</View>
+            </View>
+          ) : null}
+        </KeyboardAvoid>
+      </ScrollParent.Provider>
     </SafeAreaView>
   );
 }

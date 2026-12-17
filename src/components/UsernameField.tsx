@@ -1,6 +1,7 @@
 import { USERNAME_HINT, normaliseUsername } from '@shared/api';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { checkUsername } from '@/lib/api';
+import type { InputInstance } from '@/lib/keyboard';
 import { Field } from './Field';
 
 export type UsernameState = 'empty' | 'invalid' | 'checking' | 'taken' | 'free' | 'unknown';
@@ -16,6 +17,8 @@ export function UsernameField({
   onState,
   current,
   autoFocus,
+  inputRef,
+  onSubmitEditing,
 }: {
   value: string;
   onChangeText: (v: string) => void;
@@ -23,6 +26,8 @@ export function UsernameField({
   /** The person's existing username, which is always theirs to keep. */
   current?: string | null;
   autoFocus?: boolean;
+  inputRef?: RefObject<InputInstance | null>;
+  onSubmitEditing?: () => void;
 }) {
   const [state, setState] = useState<UsernameState>('empty');
   const [reason, setReason] = useState<string | null>(null);
@@ -88,6 +93,9 @@ export function UsernameField({
       autoComplete="username-new"
       maxLength={21}
       autoFocus={autoFocus}
+      inputRef={inputRef}
+      onSubmitEditing={onSubmitEditing}
+      returnKeyType={onSubmitEditing ? 'next' : 'done'}
       error={state === 'taken' || state === 'invalid' ? reason : null}
       hint={hint}
     />

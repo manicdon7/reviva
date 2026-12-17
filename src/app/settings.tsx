@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { AppearancePicker } from '@/components/AppearancePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -171,6 +171,20 @@ export default function Settings() {
         <T v="caption" color="inkMuted">
           System matches your phone and switches with it.
         </T>
+      </Section>
+
+      <Section title="Safety centre">
+        <T v="body-sm">
+          If you or someone near you is in danger, call 112 first. Challenges are never worth an injury: stop and get
+          help if something feels wrong.
+        </T>
+        <T v="body-sm" color="inkMuted">
+          Tell someone where you are going before a meetup or an outdoor challenge, and meet in public places. You can
+          report or block anyone from their profile, a post, a chat or a meetup.
+        </T>
+        <Button variant="outline" icon="circle-alert" onPress={() => void Linking.openURL('tel:112')}>
+          Call 112 (emergency)
+        </Button>
       </Section>
 
       <Section title="Community guidelines">

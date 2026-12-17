@@ -1,17 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Animated, Modal, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, space, useTheme } from '@/theme';
+import { KeyboardAvoid } from './KeyboardAvoid';
 import { useReduceMotion } from './motion';
 
 /**
@@ -33,10 +24,10 @@ export function Sheet({
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid style={styles.fill}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel={closeLabel} />
         {visible ? <Body style={style}>{children}</Body> : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Modal>
   );
 }
