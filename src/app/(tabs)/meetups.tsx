@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Notice, SearchField } from '@/components/Field';
 import { Icon } from '@/components/Icon';
 import { MeetupCard } from '@/components/MeetupCard';
+import { FadeIn } from '@/components/motion';
 import { Header, IconButton, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { joinMeetup, leaveMeetup, nearbyMeetups } from '@/lib/api';
@@ -17,7 +18,7 @@ import { useMe } from '@/lib/auth';
 import { errorText, meetupDay, meetupTime } from '@/lib/format';
 import { getCoords } from '@/lib/location';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
-import { space, useTheme } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 
 export default function Meetups() {
   const { c } = useTheme();
@@ -105,9 +106,9 @@ export default function Meetups() {
           </>
         }
       />
-      <View style={[styles.safety, { borderTopColor: c.line }]}>
-        <Icon name="shield-check" size={16} color="inkMuted" />
-        <T v="caption" color="inkMuted" style={styles.flex}>
+      <View style={[styles.safety, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}>
+        <Icon name="shield-check" size={18} color="success" />
+        <T v="caption" style={styles.flex}>
           Public places only. Report anything that feels wrong.
         </T>
       </View>
@@ -120,6 +121,7 @@ export default function Meetups() {
       {items && shown.length === 0 ? (
         <EmptyState
           icon="users"
+          scene="map"
           title={query || activity ? 'No meetups match.' : 'No meetups near you yet.'}
           body="Host one at a public place. People nearby who do the same activity will see it."
           action={
@@ -130,27 +132,28 @@ export default function Meetups() {
         />
       ) : null}
 
-      <View style={shown.length ? [styles.list, { borderTopColor: c.line }] : null}>
-        {shown.map((m) => (
-          <MeetupCard
-            key={m.id}
-            day={meetupDay(m.startsAt)}
-            time={meetupTime(m.startsAt)}
-            title={m.title}
-            place={m.distanceKm != null ? `${m.placeName} · ${m.distanceKm} km` : m.placeName}
-            going={m.going}
-            max={m.maxPeople}
-            joined={m.joined}
-            note={[
-              m.host.id === me ? 'You are hosting' : activityLabel(m.activity),
-              m.beginnerFriendly && 'Beginner-friendly',
-              m.womenOnly && 'Women only',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-            onJoin={m.host.id === me ? undefined : () => toggleJoin(m)}
-            onPress={() => router.push(`/meetup/${m.id}`)}
-          />
+      <View style={styles.list}>
+        {shown.map((m, i) => (
+          <FadeIn key={m.id} index={i}>
+            <MeetupCard
+              day={meetupDay(m.startsAt)}
+              time={meetupTime(m.startsAt)}
+              title={m.title}
+              place={m.distanceKm != null ? `${m.placeName} · ${m.distanceKm} km` : m.placeName}
+              going={m.going}
+              max={m.maxPeople}
+              joined={m.joined}
+              note={[
+                m.host.id === me ? 'You are hosting' : activityLabel(m.activity),
+                m.beginnerFriendly && 'Beginner-friendly',
+                m.womenOnly && 'Women only',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              onJoin={m.host.id === me ? undefined : () => toggleJoin(m)}
+              onPress={() => router.push(`/meetup/${m.id}`)}
+            />
+          </FadeIn>
         ))}
       </View>
     </Screen>
@@ -164,10 +167,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[2],
-    paddingHorizontal: space[4],
-    paddingVertical: space[3],
+    marginHorizontal: space[4],
+    paddingHorizontal: space[3],
+    paddingVertical: space[2],
     marginTop: space[3],
-    borderTopWidth: StyleSheet.hairlineWidth * 2,
+    marginBottom: space[3],
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth * 2,
   },
-  list: { borderTopWidth: StyleSheet.hairlineWidth * 2 },
+  list: { paddingTop: space[1] },
 });
