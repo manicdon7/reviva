@@ -7,7 +7,9 @@ import { mediaSource } from '@/lib/http';
 import { radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { Chip } from './Chip';
+import { CategoryChip } from './Gamify';
 import { Icon } from './Icon';
+import { Pop, Squish } from './motion';
 import { T } from './Text';
 
 export type PostActions = {
@@ -20,9 +22,12 @@ export type PostActions = {
   onMore?: () => void;
 };
 
-/** Photo first, actions below, caption in plain text. The photo is the proof. */
+/**
+ * The Strava moment, as a card: who and which quest, the full-width proof photo, reactions, then the
+ * caption. A finished quest wears a gold "Quest done" badge on the photo.
+ */
 export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
-  const { c } = useTheme();
+  const { c, shadow } = useTheme();
   const respected = post.myReactions.includes('respect');
   const respectCount = post.reactions.respect;
   const quest = post.questTitle ?? activityLabel(post.activity);
@@ -36,7 +41,7 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
     .join(' · ');
 
   return (
-    <View style={styles.post}>
+    <View style={[styles.post, shadow.card, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}>
       <View style={styles.head}>
         <Pressable
           onPress={on.onAuthor}
@@ -48,7 +53,7 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
           <Avatar
             name={post.author.name}
             uri={post.author.avatarUrl}
-            size={28}
+            size={34}
             ring={post.questCompleted ? 'active' : undefined}
           />
           <View style={styles.flex}>
@@ -63,26 +68,32 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
         {on.onMore ? <ActionButton icon="more" label="More options" onPress={on.onMore} /> : null}
       </View>
 
-      <Pressable
+      <Squish
         onPress={on.onOpen}
         disabled={!on.onOpen}
         accessibilityRole="imagebutton"
         accessibilityLabel={`Proof photo: ${quest}`}
+        scaleTo={0.985}
+        style={styles.mediaWrap}
       >
         <Image
           source={mediaSource(post.mediaUrl)}
           style={[styles.media, { backgroundColor: c.surfaceSunk }]}
           contentFit="cover"
+          transition={250}
         />
-        {post.questCompleted ? (
-          <View style={[styles.badge, { backgroundColor: c.overlay }]}>
-            <Icon name="check" size={14} color="onBrand" />
-            <T v="label" style={styles.badgeText}>
-              Quest completed
-            </T>
-          </View>
-        ) : null}
-      </Pressable>
+        <View style={styles.badges}>
+          <CategoryChip activity={post.activity} />
+          {post.questCompleted ? (
+            <View style={[styles.badge, { backgroundColor: c.xpGold }]}>
+              <Icon name="trophy" size={14} color="onCoral" />
+              <T v="label" color="onCoral" style={styles.badgeText}>
+                Quest done
+              </T>
+            </View>
+          ) : null}
+        </View>
+      </Squish>
 
       <View style={styles.actions}>
         <ActionButton
@@ -90,6 +101,7 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
           label={respected ? 'Remove Respect' : 'Give Respect'}
           onPress={on.onRespect}
           active={respected}
+          pop={respected}
         />
         <ActionButton icon="comment" label="Comments" onPress={on.onComments} />
         <ActionButton icon="share" label="Share" onPress={on.onShare} />
@@ -138,29 +150,42 @@ function ActionButton({
   label,
   onPress,
   active,
+  pop,
 }: {
   icon: Parameters<typeof Icon>[0]['name'];
   label: string;
   onPress?: () => void;
   active?: boolean;
+  /** Springs the icon whenever this changes (Respect given or taken back). */
+  pop?: boolean;
 }) {
   return (
-    <Pressable
+    <Squish
       onPress={onPress}
       disabled={!onPress}
       hitSlop={2}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={active != null ? { selected: active } : undefined}
+      scaleTo={0.85}
       style={styles.action}
     >
-      <Icon name={icon} size={25} color={active ? 'accentText' : 'ink'} />
-    </Pressable>
+      <Pop trigger={pop} from={pop ? 0.5 : 0.85} appear={false}>
+        <Icon name={icon} size={25} color={active ? 'accentText' : 'ink'} />
+      </Pop>
+    </Squish>
   );
 }
 
 const styles = StyleSheet.create({
-  post: { paddingBottom: space[2] },
+  post: {
+    marginHorizontal: space[3],
+    marginBottom: space[4],
+    paddingBottom: space[3],
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth * 2,
+    overflow: 'hidden',
+  },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -171,11 +196,17 @@ const styles = StyleSheet.create({
   },
   author: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   flex: { flex: 1 },
+  mediaWrap: { marginHorizontal: space[2], borderRadius: radius.lg - 6, overflow: 'hidden' },
   media: { width: '100%', aspectRatio: 4 / 5 },
-  badge: {
+  badges: {
     position: 'absolute',
     left: space[3],
     bottom: space[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+  },
+  badge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -183,7 +214,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: radius.pill,
   },
-  badgeText: { color: '#FFFFFF', fontSize: 12 },
+  badgeText: { fontSize: 12 },
   actions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[1] },
   action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   text: { paddingHorizontal: space[4], gap: 4 },
