@@ -5,6 +5,9 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
+import { ProgressRing } from '@/components/Gamify';
+import { Icon } from '@/components/Icon';
+import { FadeIn, useCountUp } from '@/components/motion';
 import { QuestRow } from '@/components/QuestRow';
 import { Header, Screen } from '@/components/Screen';
 import { StreakBadge } from '@/components/StreakBadge';
@@ -16,7 +19,7 @@ import { radius, space, useTheme } from '@/theme';
 
 /** Today: your goal, this week's quests, and the one main action, Post proof. */
 export default function Today() {
-  const { c } = useTheme();
+  const { c, shadow } = useTheme();
   const { me, refreshMe } = useAuth();
   const router = useRouter();
   const [quests, setQuests] = useState<UserQuest[] | null>(null);
@@ -57,6 +60,10 @@ export default function Today() {
   const done = all.filter((q) => q.status === 'completed').length;
   const open = all.filter((q) => q.status !== 'completed');
   const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+  const xpEarned = all.filter((q) => q.status === 'completed').reduce((n, q) => n + q.quest.xp, 0);
+  const xpOnTable = all.reduce((n, q) => n + q.quest.xp, 0);
+  const shownXp = useCountUp(xpEarned);
+  const first = me?.name?.split(' ')[0];
 
   return (
     <Screen
@@ -94,37 +101,57 @@ export default function Today() {
         ) : null
       }
     >
-      <View style={[styles.goal, { borderBottomColor: c.line }]}>
-        <T v="micro" color="inkMuted">
-          Your goal
+      <View style={styles.pad}>
+        <T v="body" color="inkMuted">
+          {first ? `Hey ${first}, go do the thing.` : 'Go do the thing.'}
         </T>
-        {goal ? (
-          <T v="display-md" accessibilityRole="header">
-            {goal.title}
-          </T>
-        ) : (
-          <Button variant="ghost" onPress={() => router.push('/settings')}>
-            Pick a main goal
-          </Button>
-        )}
-        <View
-          style={[styles.track, { backgroundColor: c.line }]}
-          accessibilityRole="progressbar"
-          accessibilityLabel="Quests done this week"
-          accessibilityValue={{ min: 0, max: 100, now: pct }}
-        >
-          <View style={[styles.fill, { width: `${pct}%`, backgroundColor: c.brand }]} />
-        </View>
-        <View style={styles.between}>
-          <T v="body-sm" color="inkMuted">
-            {all.length ? `${done} of ${all.length} quests done this week` : 'No quests yet this week'}
-          </T>
-          <T v="label">{`${pct}%`}</T>
-        </View>
-        {streak.ended ? (
-          <T v="body-sm" color="inkMuted">{`Streak ended at ${streak.endedAt} days. Start again today.`}</T>
-        ) : null}
       </View>
+
+      <FadeIn style={styles.heroWrap}>
+        <View style={[styles.hero, shadow.card, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}>
+          <View style={styles.heroTop}>
+            <ProgressRing progress={pct / 100} size={92} stroke={10} label="Quests done this week">
+              <T v="display-md" style={styles.ringNum}>
+                {`${done}/${all.length}`}
+              </T>
+              <T v="caption" color="inkMuted" style={styles.ringSub}>
+                done
+              </T>
+            </ProgressRing>
+            <View style={styles.flex}>
+              <T v="micro" color="inkMuted">
+                Your goal
+              </T>
+              {goal ? (
+                <T v="title" accessibilityRole="header" numberOfLines={3}>
+                  {goal.title}
+                </T>
+              ) : (
+                <Button variant="ghost" size="sm" onPress={() => router.push('/settings')}>
+                  Pick a main goal
+                </Button>
+              )}
+              <View style={styles.xpRow}>
+                <Icon name="zap" size={16} color="xpText" />
+                <T v="body-strong" color="xpText">{`${shownXp} XP`}</T>
+                <T v="caption" color="inkMuted">{`of ${xpOnTable} this week`}</T>
+              </View>
+            </View>
+          </View>
+          <T v="body-sm" color="inkMuted">
+            {!all.length
+              ? 'No quests yet this week.'
+              : done === all.length
+                ? 'Every quest done. You are on a roll.'
+                : done > 0
+                  ? `${done} down, ${all.length - done} to go. You're on a roll.`
+                  : 'Your week starts with one quest. Pick one below.'}
+          </T>
+          {streak.ended ? (
+            <T v="body-sm" color="inkMuted">{`Your streak reached ${streak.endedAt} days. Start a new one today.`}</T>
+          ) : null}
+        </View>
+      </FadeIn>
 
       {error ? (
         <View style={styles.pad}>
@@ -140,12 +167,16 @@ export default function Today() {
       </View>
 
       {quests && all.length === 0 ? (
-        <EmptyState icon="target" title="No quests yet." body="Add one of your own to start this week." />
+        <EmptyState icon="target" title="No quests yet." body="Your first quest is one tap away." />
       ) : null}
 
-      {all.map((uq) => (
-        <QuestRow key={uq.id} uq={uq} onPress={() => router.push(`/quest/${uq.id}`)} />
-      ))}
+      <View style={styles.list}>
+        {all.map((uq, i) => (
+          <FadeIn key={uq.id} index={i + 1}>
+            <QuestRow uq={uq} onPress={() => router.push(`/quest/${uq.id}`)} />
+          </FadeIn>
+        ))}
+      </View>
 
       <View style={styles.pad}>
         <Button variant="ghost" icon="plus" onPress={() => router.push('/quest/new')}>
@@ -158,24 +189,22 @@ export default function Today() {
 
 const styles = StyleSheet.create({
   pill: { marginRight: space[2] },
-  goal: {
-    paddingHorizontal: space[4],
-    paddingTop: space[3],
-    paddingBottom: space[4],
-    gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth * 2,
-  },
-  track: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill },
-  between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  flex: { flex: 1, gap: 4 },
+  heroWrap: { paddingHorizontal: space[4], paddingTop: space[3] },
+  hero: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth * 2, padding: space[4], gap: space[3] },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  ringNum: { fontSize: 22, lineHeight: 24 },
+  ringSub: { marginTop: -2 },
+  xpRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   weekHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: space[4],
-    paddingTop: space[4],
-    paddingBottom: space[1],
+    paddingTop: space[5],
+    paddingBottom: space[3],
   },
+  list: { paddingHorizontal: space[4], gap: space[3] },
   pad: { paddingHorizontal: space[4], paddingTop: space[3] },
   center: { textAlign: 'center' },
 });
