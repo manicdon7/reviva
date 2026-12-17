@@ -1,6 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AppearancePicker } from '@/components/AppearancePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ActivitiesEditor, GoalEditor } from '@/components/ProfileEditors';
@@ -163,6 +164,13 @@ export default function Settings() {
             </Button>
           </View>
         ))}
+      </Section>
+
+      <Section title="Appearance">
+        <AppearancePicker />
+        <T v="caption" color="inkMuted">
+          System matches your phone and switches with it.
+        </T>
       </Section>
 
       <Section title="Community guidelines">

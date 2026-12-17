@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Illustration } from '@/components/Illustration';
+import { BootScreen } from '@/components/Loader';
 import { Wordmark } from '@/components/Logo';
 import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -52,9 +53,10 @@ function Navigator() {
   // Accounts made before usernames existed finish setup by choosing one (the onboarding screen handles it).
   const onboarded = !!me?.onboarded && !!me.username;
 
+  // The native splash hands over to BootScreen (same lilac, same stamp, now animated) straight away.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
 
   // Wake the server (free hosting sleeps when idle) while the person is still on the first screen.
   useEffect(() => {
@@ -69,7 +71,7 @@ function Navigator() {
   }, [signedIn, onboarded, router]);
 
   if (!isConfigured) return <NotConfigured />;
-  if (!ready) return null;
+  if (!ready) return <BootScreen />;
 
   return (
     <UnreadProvider enabled={signedIn && onboarded}>

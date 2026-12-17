@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { Notice, SearchField } from '@/components/Field';
 import { Header, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
+import { Loading } from '@/components/Loader';
 import { getFeed, search } from '@/lib/api';
 import { activityIcon, activityLabel } from '@/lib/activities';
 import { errorText } from '@/lib/format';
@@ -166,7 +167,9 @@ export default function Explore() {
                     : 'Finish a quest and post proof to start it off.'
                 }
               />
-            ) : undefined
+            ) : (
+              <Loading />
+            )
           }
           renderItem={({ item }) => (
             <Pressable

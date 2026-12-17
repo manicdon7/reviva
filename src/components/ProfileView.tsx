@@ -13,6 +13,7 @@ import { EmptyState } from './EmptyState';
 import { Notice } from './Field';
 import { CategoryTile, LevelCard } from './Gamify';
 import { Icon } from './Icon';
+import { Loading } from './Loader';
 import { AppIcon } from './Logo';
 import { CaptionedStamp } from './Stamp';
 import { FadeIn, Squish, useCountUp } from './motion';
@@ -70,7 +71,7 @@ export function ProfileView({
       </View>
     );
   }
-  if (!p) return null;
+  if (!p) return <Loading />;
   const streak = liveStreak(p.streak).days;
   // Older servers send no lifetime total; the recent finished quests are the next best count.
   const xp = p.xp ?? p.completedQuests.reduce((n, uq) => n + uq.quest.xp, 0);

@@ -13,6 +13,7 @@ import { PostCard } from '@/components/PostCard';
 import { Header, IconButton } from '@/components/Screen';
 import { StoriesRow, type Story } from '@/components/StoriesRow';
 import { usePostActions } from '@/components/usePostActions';
+import { Loading } from '@/components/Loader';
 import { getFeed, getThisWeek } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
@@ -160,7 +161,9 @@ export default function Home() {
               body="Finish a quest and post proof to get the feed going."
               action={<Button onPress={() => router.push('/today')}>{"See this week's quests"}</Button>}
             />
-          ) : undefined
+          ) : (
+            <Loading />
+          )
         }
         renderItem={({ item, index }) => (
           <FadeIn index={index} style={styles.column}>

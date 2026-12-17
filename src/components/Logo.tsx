@@ -67,12 +67,7 @@ export function AppIcon({ size = 64 }: { size?: number }) {
 /** The app icon beside the lowercase "reviva" wordmark in Bricolage Grotesque ExtraBold. */
 export function Wordmark({ size = 28 }: { size?: number }) {
   return (
-    <View
-      style={[styles.row, { gap: size * 0.32 }]}
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel="Reviva"
-    >
+    <View style={[styles.row, { gap: size * 0.32 }]} accessible accessibilityRole="header" accessibilityLabel="Reviva">
       <AppIcon size={Math.round(size * 1.2)} />
       <T
         style={{
