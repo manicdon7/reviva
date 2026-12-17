@@ -111,8 +111,6 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 64 } as
 /** sm: chips and icon tiles; md: list groups and inputs; lg: quest cards and sheets; pill: buttons and XP bars. */
 export const radius = { sm: 8, md: 14, lg: 22, xl: 28, pill: 999 } as const;
 
-/** The floating tab bar's height, so scrolling screens can leave room under their content. */
-
 // Font family names match the keys passed to useFonts() in src/app/_layout.tsx.
 // Display: Bricolage Grotesque (titles and quest names). Text: Inter. Numbers: Doto, a dot-matrix face.
 export const fonts = {
