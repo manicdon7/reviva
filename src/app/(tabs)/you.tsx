@@ -38,7 +38,7 @@ export default function You() {
               style={{ flex: 1 }}
               onPress={() =>
                 Share.share({
-                  message: `Follow my quests on Reviva: ${me.name}. Set a goal. Finish it. Meet the people doing the same.`,
+                  message: `Follow my quests on Reviva: ${me.name}. Go do the thing.`,
                 }).catch(() => {})
               }
             >
