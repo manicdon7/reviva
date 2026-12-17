@@ -7,16 +7,18 @@ import { getProfile, getSaved } from '@/lib/api';
 import { activityLabel } from '@/lib/activities';
 import { errorText, liveStreak } from '@/lib/format';
 import { mediaSource } from '@/lib/http';
-import { radius, space, useTheme } from '@/theme';
+import { fonts, radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { EmptyState } from './EmptyState';
 import { Notice } from './Field';
 import { CategoryTile, LevelCard } from './Gamify';
 import { Icon } from './Icon';
+import { AppIcon } from './Logo';
+import { CaptionedStamp } from './Stamp';
 import { FadeIn, Squish, useCountUp } from './motion';
 import { T } from './Text';
 
-type Tab = 'posts' | 'saved';
+type Tab = 'stamps' | 'posts' | 'saved';
 
 /**
  * A profile, laid out like the kit: photo and counts, name and bio, two actions, activity
@@ -33,11 +35,11 @@ export function ProfileView({
   actions?: ReactNode;
   onLoaded?: (p: PublicProfile) => void;
 }) {
-  const { c } = useTheme();
+  const { c, shadow } = useTheme();
   const router = useRouter();
   const [p, setP] = useState<PublicProfile | null>(null);
   const [saved, setSaved] = useState<FeedPost[] | null>(null);
-  const [tab, setTab] = useState<Tab>('posts');
+  const [tab, setTab] = useState<Tab>('stamps');
   const [error, setError] = useState<string | null>(null);
 
   useFocusEffect(
@@ -76,32 +78,48 @@ export function ProfileView({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.top}>
-        <Avatar name={p.name} uri={p.avatarUrl} size={78} ring={streak > 0 ? 'active' : 'hairline'} />
-        <Stat value={p.questCount} label={p.questCount === 1 ? 'Quest' : 'Quests'} />
-        <Stat value={p.meetupCount} label={p.meetupCount === 1 ? 'Meetup' : 'Meetups'} />
-        <Stat value={streak} label="Streak" />
+      <View style={[styles.cover, shadow.card, { backgroundColor: c.brandTint, borderColor: c.line }]}>
+        <View style={styles.coverHead}>
+          <AppIcon size={26} />
+          <T v="label" color="accentText" style={styles.coverLabel}>
+            REVIVA PASSPORT
+          </T>
+          <T style={[styles.coverNo, { color: c.inkMuted }]}>{`No. ${p.id.slice(-6).toUpperCase()}`}</T>
+        </View>
+        <View style={styles.top}>
+          <Avatar name={p.name} uri={p.avatarUrl} size={72} ring={streak > 0 ? 'active' : 'hairline'} />
+          <View style={styles.bio}>
+            <View style={styles.nameRow}>
+              <T v="display-md" numberOfLines={1}>
+                {p.name || 'Reviva member'}
+              </T>
+              {p.verified ? <Icon name="shield-check" size={14} color="accentText" label="Verified" /> : null}
+            </View>
+            {p.username ? (
+              <T v="caption" color="inkMuted">
+                {`@${p.username}`}
+              </T>
+            ) : null}
+            {p.city || p.goal ? (
+              <T v="caption" color="inkMuted" numberOfLines={1}>
+                {[p.city, p.goal ? `Goal: ${p.goal.title}` : null].filter(Boolean).join(' · ')}
+              </T>
+            ) : null}
+          </View>
+        </View>
+        <View style={[styles.stats, { borderTopColor: c.line }]}>
+          <Stat value={p.questCount} label={p.questCount === 1 ? 'Stamp' : 'Stamps'} />
+          <Stat value={p.meetupCount} label={p.meetupCount === 1 ? 'Meetup' : 'Meetups'} />
+          <Stat value={streak} label="Day streak" />
+          <Stat value={xp} label="XP" />
+        </View>
       </View>
 
-      <View style={styles.bio}>
-        <View style={styles.nameRow}>
-          <T v="name">{p.name || 'Reviva member'}</T>
-          {p.verified ? <Icon name="shield-check" size={14} color="accentText" label="Verified" /> : null}
-        </View>
-        {p.username ? (
-          <T v="caption" color="inkMuted">
-            {`@${p.username}`}
-          </T>
-        ) : null}
-        {p.bio ? (
-          <T v="body-sm" style={styles.bioText}>
-            {p.bio}
-          </T>
-        ) : null}
-        <T v="caption" color="inkMuted">
-          {[p.city, p.goal ? `Goal: ${p.goal.title}` : null].filter(Boolean).join(' · ')}
+      {p.bio ? (
+        <T v="body-sm" style={styles.bioText}>
+          {p.bio}
         </T>
-      </View>
+      ) : null}
 
       {actions ? <View style={styles.actions}>{actions}</View> : null}
 
@@ -125,11 +143,35 @@ export function ProfileView({
       ) : null}
 
       <View style={[styles.tabs, { borderTopColor: c.line }]} accessibilityRole="tablist">
+        <TabButton icon="stamp" label="Stamps" active={tab === 'stamps'} onPress={() => setTab('stamps')} />
         <TabButton icon="grid" label="Posts" active={tab === 'posts'} onPress={() => setTab('posts')} />
         {isMe ? <TabButton icon="save" label="Saved" active={tab === 'saved'} onPress={() => setTab('saved')} /> : null}
       </View>
 
-      {grid.length ? (
+      {tab === 'stamps' ? (
+        p.completedQuests.length ? (
+          <View style={styles.stampGrid}>
+            {p.completedQuests.map((uq, n) => (
+              <FadeIn key={uq.id} index={n} style={styles.stampCell}>
+                <Squish
+                  onPress={() => router.push(`/quest/${uq.id}`)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Stamp: ${uq.quest.title}`}
+                  scaleTo={0.94}
+                >
+                  <CaptionedStamp activity={uq.quest.activity} title={uq.quest.title} size={88} />
+                </Squish>
+              </FadeIn>
+            ))}
+          </View>
+        ) : (
+          <EmptyState
+            icon="stamp"
+            title="No stamps yet."
+            body={isMe ? 'Finish a quest to earn your first stamp.' : undefined}
+          />
+        )
+      ) : grid.length ? (
         <View style={styles.grid}>
           {grid.map((post, n) => (
             <FadeIn key={post.id} index={n} distance={0} style={styles.cell}>
@@ -161,12 +203,11 @@ export function ProfileView({
 }
 
 function Stat({ value, label }: { value: number; label: string }) {
+  const { c } = useTheme();
   const shown = useCountUp(value, { duration: 800 });
   return (
     <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
-      <T v="display-md" style={styles.statValue}>
-        {String(shown)}
-      </T>
+      <T style={[styles.statValue, { color: c.ink }]}>{String(shown)}</T>
       <T v="caption" color="inkMuted">
         {label}
       </T>
@@ -180,7 +221,7 @@ function TabButton({
   active,
   onPress,
 }: {
-  icon: 'grid' | 'save';
+  icon: 'grid' | 'save' | 'stamp';
   label: string;
   active: boolean;
   onPress: () => void;
@@ -192,7 +233,7 @@ function TabButton({
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: active }}
-      style={[styles.tab, { borderBottomColor: active ? c.coral : 'transparent' }]}
+      style={[styles.tab, { borderBottomColor: active ? c.ink : 'transparent' }]}
     >
       <Icon
         name={icon === 'save' && active ? 'save-filled' : icon}
@@ -206,12 +247,26 @@ function TabButton({
 const styles = StyleSheet.create({
   wrap: { gap: space[3] },
   pad: { padding: space[4] },
-  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], gap: space[2] },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: { fontVariant: ['tabular-nums'] },
-  bio: { paddingHorizontal: space[4], gap: 2 },
+  cover: {
+    marginHorizontal: space[4],
+    borderRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: space[4],
+    gap: space[3],
+    transform: [{ rotate: '-0.6deg' }],
+  },
+  coverHead: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  coverLabel: { flex: 1, letterSpacing: 1.6 },
+  coverNo: { fontFamily: fonts.dotsBold, fontSize: 13, lineHeight: 16 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  stats: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: space[3] },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statValue: { fontFamily: fonts.dots, fontSize: 24, lineHeight: 28, fontVariant: ['tabular-nums'] },
+  bio: { flex: 1, gap: 2 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
-  bioText: { fontSize: 14, lineHeight: 20 },
+  bioText: { fontSize: 14, lineHeight: 20, paddingHorizontal: space[4] },
+  stampGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space[2], paddingTop: space[2] },
+  stampCell: { width: '33.333%', alignItems: 'center', paddingVertical: space[2] },
   actions: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[4] },
   highlights: { gap: space[3], paddingHorizontal: space[4] },
   highlight: { width: 72 },

@@ -1,129 +1,121 @@
-import { useEffect, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tap } from '@/lib/haptics';
 import { fonts, radius, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
-import { Squish, useReduceMotion } from './motion';
+import { Squish } from './motion';
 import { T } from './Text';
 
-export type TabItem = { id: string; label: string; icon: IconName; activeIcon: IconName; primary?: boolean };
+export type TabItem = { id: string; label: string; icon: IconName; activeIcon: IconName };
 
 /**
- * Outline icons with small labels; the selected one turns filled and coral-deep, and a coral pill
- * slides under it. The `primary` tab (Post proof) is a raised coral button in the middle.
+ * A floating, rounded bar: two tabs, the plum "+" create button, two tabs. The selected tab sits on a
+ * soft lilac pill with a filled icon and a bold label. `+` opens the create sheet instead of a screen.
  */
 export function TabBar({
   items,
   active,
   onChange,
+  onCreate,
 }: {
   items: TabItem[];
   active: string;
   onChange: (id: string) => void;
+  onCreate: () => void;
 }) {
-  const { c, shadow } = useTheme();
+  const { c, shadow, scheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const reduce = useReduceMotion();
-  const [width, setWidth] = useState(0);
-  const [x] = useState(() => new Animated.Value(0));
-  const index = Math.max(
-    0,
-    items.findIndex((i) => i.id === active),
-  );
-  const slot = width / items.length;
-  const onPrimary = items[index]?.primary;
+  const half = Math.ceil(items.length / 2);
 
-  useEffect(() => {
-    if (!slot) return;
-    const to = index * slot;
-    if (reduce) x.setValue(to);
-    else Animated.spring(x, { toValue: to, damping: 18, stiffness: 220, mass: 0.8, useNativeDriver: true }).start();
-  }, [index, slot, reduce, x]);
-
-  return (
-    <View
-      accessibilityRole="tablist"
-      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
-      style={[
-        styles.bar,
-        shadow.sheet,
-        { backgroundColor: c.surfaceRaised, borderTopColor: c.line, paddingBottom: Math.max(insets.bottom, 8) },
-      ]}
-    >
-      {slot ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[styles.indicatorWrap, { width: slot, opacity: onPrimary ? 0 : 1, transform: [{ translateX: x }] }]}
-        >
-          <View style={[styles.indicator, { backgroundColor: c.brandTint }]} />
-        </Animated.View>
-      ) : null}
-      {items.map((it) => {
-        const on = it.id === active;
-        const press = () => {
+  const tab = (it: TabItem) => {
+    const on = it.id === active;
+    return (
+      <Squish
+        key={it.id}
+        onPress={() => {
           tap();
           onChange(it.id);
-        };
-        if (it.primary) {
-          return (
-            <View key={it.id} style={styles.tab}>
-              <Squish
-                onPress={press}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={it.label}
-                scaleTo={0.9}
-                style={[styles.primary, { backgroundColor: c.coral, borderColor: c.surfaceRaised }]}
-              >
-                <Icon name="plus" size={30} color="onCoral" />
-              </Squish>
-            </View>
-          );
-        }
-        return (
-          <Pressable
-            key={it.id}
-            onPress={press}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
-            accessibilityLabel={it.label}
-            style={styles.tab}
-          >
-            <Icon name={on ? it.activeIcon : it.icon} size={24} color={on ? 'accentText' : 'inkMuted'} />
-            <T
-              v="caption"
-              color={on ? 'accentText' : 'inkMuted'}
-              style={[styles.label, on && { fontFamily: fonts.sans700 }]}
-              numberOfLines={1}
-            >
-              {it.label}
-            </T>
-          </Pressable>
-        );
-      })}
+        }}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: on }}
+        accessibilityLabel={it.label}
+        scaleTo={0.92}
+        outerStyle={styles.tabOuter}
+        style={[styles.tab, on && { backgroundColor: c.brandTint }]}
+      >
+        <Icon name={on ? it.activeIcon : it.icon} size={24} color={on ? 'ink' : 'inkMuted'} />
+        <T
+          v="caption"
+          color={on ? 'ink' : 'inkMuted'}
+          style={[styles.label, { fontFamily: on ? fonts.sans700 : fonts.sans500 }]}
+          numberOfLines={1}
+        >
+          {it.label}
+        </T>
+      </Squish>
+    );
+  };
+
+  return (
+    <View style={[styles.wrap, { backgroundColor: c.surface, paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <View
+        accessibilityRole="tablist"
+        style={[
+          styles.bar,
+          shadow.sheet,
+          {
+            backgroundColor: scheme === 'dark' ? 'rgba(34,30,42,0.96)' : 'rgba(255,255,255,0.96)',
+            borderColor: c.line,
+          },
+        ]}
+      >
+        {items.slice(0, half).map(tab)}
+        <Squish
+          onPress={() => {
+            tap();
+            onCreate();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Create: post proof, start a quest or host a meetup"
+          scaleTo={0.88}
+          style={[styles.create, { backgroundColor: c.brand }]}
+        >
+          <Icon name="plus" size={28} color="onBrand" />
+        </Squish>
+        {items.slice(half).map(tab)}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  wrap: { paddingHorizontal: 14, paddingTop: 6 },
   bar: {
     flexDirection: 'row',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingTop: 6,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 70,
+    borderRadius: 35,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 8,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', height: 54, gap: 2 },
+  tabOuter: { flex: 1, marginHorizontal: 2 },
+  tab: {
+    height: 54,
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
   label: { fontSize: 11, lineHeight: 14 },
-  indicatorWrap: { position: 'absolute', top: 6, left: 0, height: 54, alignItems: 'center', justifyContent: 'center' },
-  indicator: { width: 64, height: 50, borderRadius: radius.md },
-  primary: {
-    width: 58,
-    height: 58,
-    marginTop: -22,
-    borderRadius: 20,
-    borderWidth: 4,
+  create: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    marginHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -94,6 +94,7 @@ export default function NewPost() {
           progress: { done: progress.progress, target: progress.target },
           streak: progress.streak,
           completed,
+          activity: uq.quest.activity,
           xp: uq.quest.xp,
           totalXp,
         });

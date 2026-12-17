@@ -1,4 +1,4 @@
-import type { FeedPost } from '@shared/api';
+import type { FeedPost, UserQuest } from '@shared/api';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
@@ -8,11 +8,12 @@ import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { MessagesButton } from '@/components/MessagesButton';
 import { FadeIn } from '@/components/motion';
+import { PassportPage } from '@/components/PassportPage';
 import { PostCard } from '@/components/PostCard';
 import { Header, IconButton } from '@/components/Screen';
 import { StoriesRow, type Story } from '@/components/StoriesRow';
 import { usePostActions } from '@/components/usePostActions';
-import { getFeed } from '@/lib/api';
+import { getFeed, getThisWeek } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
 import { space, useTheme } from '@/theme';
@@ -24,6 +25,7 @@ export default function Home() {
   const { me } = useAuth();
   const router = useRouter();
   const [posts, setPosts] = useState<FeedPost[] | null>(null);
+  const [week, setWeek] = useState<UserQuest[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState(false);
@@ -36,8 +38,10 @@ export default function Home() {
   const load = useCallback(() => {
     inflight.current ??= (async () => {
       try {
-        const rows = await getFeed({});
+        // This week's quests feed the passport page; a failure there never blocks the feed.
+        const [rows, quests] = await Promise.all([getFeed({}), getThisWeek().catch(() => null)]);
         setPosts(rows);
+        if (quests) setWeek(quests);
         setEnd(rows.length < 20);
         setLoadedAt(Date.now());
         setError(null);
@@ -103,7 +107,7 @@ export default function Home() {
     <SafeAreaView edges={['top']} style={[styles.fill, { backgroundColor: c.surface }]}>
       <View style={styles.column}>
         <Header
-          title="Reviva"
+          title="Today"
           brand
           right={
             <>
@@ -119,6 +123,7 @@ export default function Home() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.column}>
+            <PassportPage quests={week} />
             <StoriesRow
               me={{ name: me?.name ?? '', avatarUrl: me?.avatarUrl ?? null }}
               onMine={() => router.push('/today')}
@@ -151,9 +156,9 @@ export default function Home() {
             <EmptyState
               icon="camera"
               scene="camera"
-              title="No posts yet."
-              body="Finish a quest and post proof to start the feed."
-              action={<Button onPress={() => router.push('/today')}>See your quests</Button>}
+              title="Your circle is quiet."
+              body="Finish a quest and post proof to get the feed going."
+              action={<Button onPress={() => router.push('/today')}>{"See this week's quests"}</Button>}
             />
           ) : undefined
         }

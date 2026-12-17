@@ -3,6 +3,7 @@ import { Animated, Dimensions, Easing, Modal, Pressable, StyleSheet, View } from
 import { Button } from '@/components/Button';
 import { XPBar } from '@/components/Gamify';
 import { Icon } from '@/components/Icon';
+import { Stamp } from '@/components/Stamp';
 import { FadeIn, Pop, useCountUp, useReduceMotion } from '@/components/motion';
 import { T } from '@/components/Text';
 import { radius, space, useTheme } from '@/theme';
@@ -15,6 +16,8 @@ export type Celebration = {
   progress: { done: number; target: number };
   streak: number;
   completed: boolean;
+  /** The quest's activity: a finished quest gets its passport stamp. */
+  activity?: string;
   /** XP this quest gave (when it was finished). */
   xp?: number;
   /** Lifetime XP including this quest, when known: drives the level bar and level-up. */
@@ -25,7 +28,7 @@ const Ctx = createContext<(c: Celebration) => void>(() => {});
 export const useCelebrate = () => useContext(Ctx);
 
 /**
- * The moment after posting proof. Confetti in brand colours falls, the flame pops, the streak is the
+ * The moment after posting proof. Golden Hour pastel confetti falls, the flame pops, the streak is the
  * biggest number on screen, and a finished quest counts its XP into the level bar. Crossing a level
  * says so. With Reduce Motion it is a simple fade.
  */
@@ -86,22 +89,29 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
                 style={[
                   styles.ring,
                   {
-                    borderColor: c.coral,
+                    borderColor: c.lilac,
                     opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }),
                     transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.9] }) }],
                   },
                 ]}
               />
             ) : null}
-            <Pop from={0.2}>
-              <View style={[styles.flame, { backgroundColor: item.completed ? c.xpGold : c.coral }]}>
-                <Icon name={item.completed ? 'trophy' : 'flame'} size={44} color="onCoral" />
-              </View>
-            </Pop>
+            {item.completed && item.activity ? (
+              // The stamp moment: it lands big and settles at a tilt, like a real passport stamp.
+              <Pop from={1.8}>
+                <Stamp activity={item.activity} size={104} tilt={-6} label={`${item.title} stamp`} />
+              </Pop>
+            ) : (
+              <Pop from={0.2}>
+                <View style={[styles.flame, { backgroundColor: item.completed ? c.xpGold : c.peach }]}>
+                  <Icon name={item.completed ? 'trophy' : 'flame'} size={44} color="onCoral" />
+                </View>
+              </Pop>
+            )}
           </View>
 
           <T v="micro" color="accentText" style={styles.center}>
-            {item.completed ? 'Quest done!' : 'Proof posted'}
+            {item.completed ? (item.activity ? 'New stamp in your passport' : 'Quest done!') : 'Proof posted'}
           </T>
           <T v="xp-numeral" style={styles.center}>
             {String(item.streak)}
@@ -118,7 +128,7 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
             >
               {Array.from({ length: Math.min(item.progress.target, 14) }, (_, i) => (
                 <Pop key={i} delay={250 + i * 70} from={0}>
-                  <View style={[styles.dot, { backgroundColor: i < item.progress.done ? c.coral : c.line }]} />
+                  <View style={[styles.dot, { backgroundColor: i < item.progress.done ? c.ink : c.line }]} />
                 </Pop>
               ))}
             </View>
@@ -159,7 +169,7 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
   );
 }
 
-const CONFETTI_COLORS = ['#FF8A65', '#F5B400', '#8B6CF0', '#A7E8C9', '#A8D8FF', '#FFE58A'];
+const CONFETTI_COLORS = ['#CDBEFF', '#FFC9B5', '#FF9F7A', '#FFE7A3', '#BFE3F5', '#CFE8C3'];
 const PIECES = 36;
 
 /** Brand-colour confetti that bursts from the top and falls past the card. Plays once. */

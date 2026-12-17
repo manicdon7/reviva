@@ -14,10 +14,17 @@ export default function You() {
       padded={false}
       header={
         <Header
-          title={me.name || 'Profile'}
+          title="Passport"
+          brand
           right={
             <>
-              <IconButton icon="plus-box" label="Post proof" onPress={() => router.push('/post/new')} />
+              <IconButton
+                icon="share"
+                label="Share passport"
+                onPress={() =>
+                  Share.share({ message: `My Reviva passport: ${me.name}. Go do the thing.` }).catch(() => {})
+                }
+              />
               <IconButton icon="menu" label="Settings" onPress={() => router.push('/settings')} />
             </>
           }
