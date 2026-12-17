@@ -85,7 +85,7 @@ export default function Meetups() {
       header={
         <Header
           title="Meetups"
-          right={<IconButton icon="plus-box" label="Host a meetup" onPress={() => router.push('/meetup/new')} />}
+          right={<IconButton icon="plus" label="Host a meetup" onPress={() => router.push('/meetup/new')} />}
         />
       }
     >

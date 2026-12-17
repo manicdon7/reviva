@@ -3,14 +3,25 @@ import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } fr
 import Svg, { Circle } from 'react-native-svg';
 import { categoryOf, levelFor, rarityOf } from '@/lib/gamify';
 import { activityIcon } from '@/lib/activities';
-import { categoryColor, categoryLabel, rarityLabel, radius, space, useTheme, type Colors, type Rarity } from '@/theme';
+import {
+  categoryColor,
+  categoryInk,
+  categoryLabel,
+  rarityLabel,
+  radius,
+  space,
+  useTheme,
+  type Colors,
+  type Rarity,
+} from '@/theme';
+import { Gradient } from './Gradient';
 import { Icon } from './Icon';
 import { Pop, useCountUp, useReduceMotion } from './motion';
 import { T } from './Text';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
-/** A coral ring that fills to `progress` (0–1). Children sit in the middle. */
+/** A ring that fills to `progress` (0–1) in sun. Children sit in the middle. */
 export function ProgressRing({
   progress,
   size = 76,
@@ -68,7 +79,7 @@ export function ProgressRing({
   );
 }
 
-/** A pill-shaped XP bar: coral on a hairline track. Animates from `from` (0–1) to `progress`. */
+/** A pill-shaped XP bar: sun on a soft track. Animates from `from` (0–1) to `progress`. */
 export function XPBar({
   progress,
   from = 0,
@@ -97,15 +108,17 @@ export function XPBar({
     }).start();
   }, [v, target, reduce, delay]);
   return (
-    <View style={[{ height, borderRadius: radius.pill, backgroundColor: c.line, overflow: 'hidden' }, style]}>
+    <View style={[{ height, borderRadius: radius.pill, backgroundColor: c.surfaceSunk, overflow: 'hidden' }, style]}>
       <Animated.View
         style={{
           height: '100%',
           borderRadius: radius.pill,
-          backgroundColor: c.coral,
+          overflow: 'hidden',
           width: v.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
         }}
-      />
+      >
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: c.coral }]} />
+      </Animated.View>
     </View>
   );
 }
@@ -123,14 +136,14 @@ export function LevelCard({ xp, compact }: { xp: number; compact?: boolean }) {
     >
       <View style={styles.levelRow}>
         <Pop>
-          <View style={[styles.levelBadge, { backgroundColor: c.xpGold }]}>
-            <T v="micro" color="onCoral" style={styles.levelWord}>
+          <Gradient style={styles.levelBadge}>
+            <T v="micro" color="onGradient" style={styles.levelWord}>
               Level
             </T>
-            <T v="xp-numeral" color="onCoral" style={styles.levelNum}>
+            <T v="xp-numeral" color="onGradient" style={styles.levelNum}>
               {String(lv.level)}
             </T>
-          </View>
+          </Gradient>
         </Pop>
         <View style={styles.flex}>
           <T v="title">{lv.title}</T>
@@ -162,7 +175,7 @@ export function XPChip({ xp, size = 'md' }: { xp: number; size?: 'sm' | 'md' }) 
 
 const RARITY_COLOR: Record<Rarity, keyof Colors> = {
   common: 'inkMuted',
-  rare: 'sky',
+  rare: 'skyInk',
   epic: 'epic',
   legendary: 'xpGold',
 };
@@ -181,7 +194,7 @@ export function RarityChip({ xp }: { xp: number }) {
   );
 }
 
-/** The activity's icon on its category colour, in radius-sm. */
+/** The activity's duotone icon on its category tint. */
 export function CategoryTile({ activity, size = 44, muted }: { activity: string; size?: number; muted?: boolean }) {
   const { c } = useTheme();
   const cat = categoryOf(activity);
@@ -196,18 +209,30 @@ export function CategoryTile({ activity, size = 44, muted }: { activity: string;
         justifyContent: 'center',
       }}
     >
-      <Icon name={activityIcon(activity)} size={Math.round(size * 0.52)} color={muted ? 'inkMuted' : 'ink'} />
+      <Icon
+        name={activityIcon(activity)}
+        size={Math.round(size * 0.54)}
+        color={muted ? 'inkMuted' : categoryInk[cat]}
+        weight="duotone"
+      />
     </View>
   );
 }
 
-/** Category name with its colour, e.g. "Outdoor". */
-export function CategoryChip({ activity }: { activity: string }) {
+/** Category name on its tint, e.g. "Outdoor". `onPhoto`: a solid paper chip with ink text, readable on any photo. */
+export function CategoryChip({ activity, onPhoto }: { activity: string; onPhoto?: boolean }) {
   const { c } = useTheme();
   const cat = categoryOf(activity);
   return (
-    <View style={[styles.chip, styles.chipSm, { backgroundColor: c[categoryColor[cat]] }]}>
-      <T v="label" style={styles.small}>
+    <View
+      style={[
+        styles.chip,
+        styles.chipSm,
+        onPhoto ? [styles.photoChip, { backgroundColor: c.surfaceRaised }] : { backgroundColor: c[categoryColor[cat]] },
+      ]}
+    >
+      <Icon name={activityIcon(activity)} size={14} color={categoryInk[cat]} weight="bold" />
+      <T v="label" color={onPhoto ? 'ink' : categoryInk[cat]} style={styles.small}>
         {categoryLabel[cat]}
       </T>
     </View>
@@ -216,7 +241,8 @@ export function CategoryChip({ activity }: { activity: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
-  levelCard: { borderRadius: radius.lg, borderWidth: 1, padding: space[4], gap: space[3] },
+  photoChip: { minHeight: 26, paddingHorizontal: 10 },
+  levelCard: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth * 2, padding: space[4], gap: space[3] },
   levelRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   levelBadge: {
     width: 64,

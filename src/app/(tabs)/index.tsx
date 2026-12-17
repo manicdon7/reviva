@@ -112,7 +112,7 @@ export default function Home() {
           brand
           right={
             <>
-              <IconButton icon="heart" label="Activity" onPress={() => router.push('/activity')} />
+              <IconButton icon="bell" label="Activity" onPress={() => router.push('/activity')} />
               <MessagesButton />
             </>
           }
@@ -147,8 +147,8 @@ export default function Home() {
               await load();
               setRefreshing(false);
             }}
-            tintColor={c.coral}
-            colors={[c.brand, c.coral, c.xpGold]}
+            tintColor={c.inkMuted}
+            colors={[c.brand]}
             progressBackgroundColor={c.surfaceRaised}
           />
         }

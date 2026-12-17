@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { activityIcon } from '@/lib/activities';
 import { categoryOf } from '@/lib/gamify';
-import { categoryColor, useTheme } from '@/theme';
+import { categoryColor, categoryInk, useTheme } from '@/theme';
 import { Icon } from './Icon';
 import { T } from './Text';
 
@@ -47,7 +47,7 @@ export function tiltFor(seed: string) {
 }
 
 /**
- * A quest stamp: a white perforated edge around the activity's pastel, with its icon in plum.
+ * A quest stamp: a white perforated edge around the activity's tint, with its duotone icon in the matching colour.
  * Pass `empty` for a dashed slot still to be earned.
  */
 export function Stamp({
@@ -83,11 +83,16 @@ export function Stamp({
       style={{ width: size, height: size, transform: [{ rotate: `${tilt}deg` }] }}
     >
       <Svg width={size} height={size} viewBox="0 0 64 64" style={StyleSheet.absoluteFill}>
-        <Path d={EDGE} fill={scheme === 'dark' ? c.surfaceRaised : '#FFFFFF'} />
+        <Path d={EDGE} fill={scheme === 'dark' ? c.surfaceSunk : '#FFFFFF'} stroke={c.line} strokeWidth={0.6} />
         <Rect x={8} y={8} width={48} height={48} rx={3} fill={fill} />
       </Svg>
       <View style={styles.icon} pointerEvents="none">
-        <Icon name={activityIcon(activity)} size={Math.round(size * 0.36)} color="ink" />
+        <Icon
+          name={activityIcon(activity)}
+          size={Math.round(size * 0.4)}
+          color={categoryInk[categoryOf(activity)]}
+          weight="duotone"
+        />
       </View>
     </View>
   );

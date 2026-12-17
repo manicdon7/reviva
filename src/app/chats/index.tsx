@@ -60,7 +60,7 @@ export default function Chats() {
               <T v="caption" color="inkMuted">
                 {timeAgo(cv.lastMessageAt)}
               </T>
-              {cv.unread ? <View style={[styles.dot, { backgroundColor: c.brand }]} /> : null}
+              {cv.unread ? <View style={[styles.dot, { backgroundColor: c.coral }]} /> : null}
             </View>
           </Pressable>
         ))}

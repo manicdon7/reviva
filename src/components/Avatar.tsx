@@ -6,8 +6,9 @@ import { radius, useTheme } from '@/theme';
 import { T } from './Text';
 
 /**
- * A round photo, or initials on a warm wash. `ring`: coral means something new (a quest finished
- * recently), `hairline` is the quiet border; the ring adds 4 px around the size given.
+ * A round photo, or initials on a lilac wash. `ring`: `active` is a sun ring (a quest finished
+ * recently, like a new story), `selected` is a solid ink ring (the Passport tab), `hairline` the quiet
+ * border. A ring adds 8 px around the size given.
  */
 export function Avatar({
   name,
@@ -18,33 +19,46 @@ export function Avatar({
   name: string;
   uri?: string | null;
   size?: number;
-  ring?: 'active' | 'hairline';
+  ring?: 'active' | 'hairline' | 'selected';
 }) {
   const { c } = useTheme();
   const box = { width: size, height: size, borderRadius: radius.pill, backgroundColor: c.avatar };
-  const fontSize = Math.max(11, Math.round(size * 0.3));
+  const fontSize = Math.max(10, Math.round(size * 0.34));
   const face = uri ? (
-    <Image source={mediaSource(uri)} style={box} accessibilityIgnoresInvertColors />
+    <Image source={mediaSource(uri)} style={box} accessibilityIgnoresInvertColors transition={150} />
   ) : (
     <View style={[styles.center, box]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <T v="name" style={{ fontSize, lineHeight: fontSize + 4 }}>
+      <T v="name" color="ink" style={{ fontSize, lineHeight: Math.round(fontSize * 1.25) }}>
         {initials(name || '?')}
       </T>
     </View>
   );
   if (!ring) return face;
   const outer = size + 8;
+  const round = { width: outer, height: outer, borderRadius: outer / 2 };
+  if (ring === 'active') {
+    // A sun ring with a paper gap, like a new story.
+    return (
+      <View style={[styles.center, round, { borderWidth: 2.5, borderColor: c.coral }]}>
+        <View
+          style={[
+            styles.center,
+            { width: size + 3, height: size + 3, borderRadius: (size + 3) / 2, backgroundColor: c.surface },
+          ]}
+        >
+          {face}
+        </View>
+      </View>
+    );
+  }
   return (
     <View
       style={[
         styles.center,
-        {
-          width: outer,
-          height: outer,
-          borderRadius: radius.pill,
-          borderWidth: ring === 'active' ? 2.5 : 1,
-          borderColor: ring === 'active' ? c.coral : c.line,
-        },
+        round,
+        ring === 'selected'
+          ? { borderWidth: 2, borderColor: c.ink }
+          : { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: c.line },
       ]}
     >
       {face}

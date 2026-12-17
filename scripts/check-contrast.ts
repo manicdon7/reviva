@@ -59,6 +59,20 @@ const pairs: Pair[] = [
   ['xpText', 'surfaceRaised', TEXT],
   ['accentText', 'surfaceSunk', TEXT],
   ['inkMuted', 'brandTint', TEXT],
+  // Category icons on their tint (graphics).
+  ['mintInk', 'mint', UI],
+  ['peachInk', 'peach', UI],
+  ['skyInk', 'sky', UI],
+  ['lilacInk', 'lilac', UI],
+  ['sunnyInk', 'sunny', UI],
+  ['onGradient', 'gradC', TEXT],
+  ['onGradient', 'gradA', TEXT],
+  ['ink', 'brandTint', TEXT],
+  ['accentText', 'brandTint', TEXT],
+  ['respect', 'surface', UI],
+  ['respect', 'surfaceRaised', UI],
+  ['respect', 'goldTint', UI],
+  ['respect', 'brandTint', UI],
 ];
 
 let failures = 0;

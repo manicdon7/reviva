@@ -49,7 +49,7 @@ export function QuestRow({ uq, onPress }: { uq: UserQuest; onPress: () => void }
         {q.targetCount > 1 && !done ? (
           <View style={styles.dots}>
             {Array.from({ length: Math.min(q.targetCount, 10) }, (_, i) => (
-              <View key={i} style={[styles.dot, { backgroundColor: i < uq.progress ? c.coral : c.line }]} />
+              <View key={i} style={[styles.dot, { backgroundColor: i < uq.progress ? c.coral : c.surfaceSunk }]} />
             ))}
           </View>
         ) : null}
@@ -57,7 +57,7 @@ export function QuestRow({ uq, onPress }: { uq: UserQuest; onPress: () => void }
       {done ? (
         <Pop>
           <View style={[styles.check, { backgroundColor: c.success }]}>
-            <Icon name="check" size={18} color="onCoral" label="Done" />
+            <Icon name="check" size={18} color="onGradient" weight="bold" label="Done" />
           </View>
         </Pop>
       ) : (

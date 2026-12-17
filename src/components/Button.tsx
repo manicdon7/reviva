@@ -9,8 +9,8 @@ type Variant = 'primary' | 'coral' | 'secondary' | 'outline' | 'ghost' | 'danger
 
 /**
  * Pills, 50 pt tall (40 small), from the brand book. They squash under the finger and spring back.
- * primary: coral-deep with a white label, one per screen; coral: the brand pill with an ink label;
- * secondary: a quiet fill ("Edit profile"); outline: "Not now"; ghost: coral-deep text ("Skip").
+ * primary: solid ink (black in light, off-white in dark), one per screen; coral: sun with an ink label;
+ * secondary: a quiet grey fill ("Edit profile"); outline: "Not now"; ghost: deep-sun text ("Skip").
  */
 export function Button({
   children,

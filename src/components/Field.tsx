@@ -119,7 +119,7 @@ export function SwitchRow({
         value={value}
         onValueChange={onValueChange}
         accessibilityLabel={label}
-        trackColor={{ true: c.brand, false: c.lineStrong }}
+        trackColor={{ true: c.coral, false: c.lineStrong }}
         thumbColor="#FFFFFF"
         ios_backgroundColor={c.lineStrong}
       />

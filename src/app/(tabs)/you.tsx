@@ -15,19 +15,7 @@ export default function You() {
       header={
         <Header
           title="Passport"
-          brand
-          right={
-            <>
-              <IconButton
-                icon="share"
-                label="Share passport"
-                onPress={() =>
-                  Share.share({ message: `My Reviva passport: ${me.name}. Go do the thing.` }).catch(() => {})
-                }
-              />
-              <IconButton icon="menu" label="Settings" onPress={() => router.push('/settings')} />
-            </>
-          }
+          right={<IconButton icon="settings" label="Settings" onPress={() => router.push('/settings')} />}
         />
       }
     >

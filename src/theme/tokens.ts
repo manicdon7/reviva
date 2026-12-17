@@ -1,104 +1,129 @@
-// Reviva design tokens: the "Golden Hour" palette from the Reviva brand concept (the Quest Passport).
-// Paper and plum ink carry the UI; pastels appear only on stamps, categories and moments. Every value
-// has a light and a dark version, and every text, border and focus pair is contrast-checked in CI
-// (npm run check:contrast).
+// Reviva design tokens: "Ink & Marigold", built from the logo. Warm paper and deep ink carry the UI,
+// primary buttons are solid ink, and golden-hour marigold is the one accent (streaks, progress, Respect,
+// Quest done, the create button). The logo's lilac is the second highlight, and the lilac-to-marigold
+// "dusk" gradient is kept for a few moments. Stamp tints colour the activity categories. Every value has a light and a dark
+// version, and every text, border and focus pair is contrast-checked in CI (npm run check:contrast).
 
 const light = {
-  /** "paper": the app background, warm off-white like a passport page. */
-  surface: '#FBF7F2',
+  /** Paper: the screen background, a warm off-white like a passport page. */
+  surface: '#FBFAF7',
   /** Cards, sheets, grouped list rows. */
   surfaceRaised: '#FFFFFF',
-  /** Search fields, secondary fills, segmented controls: a step darker than paper. */
-  surfaceSunk: '#F3ECE5',
-  /** "plum ink": text and icons on every surface and pastel. */
-  ink: '#2A2238',
+  /** Search fields, secondary buttons, segmented controls. */
+  surfaceSunk: '#F2EFEA',
+  /** Ink: text and icons. */
+  ink: '#141217',
   /** Dates, places, captions. */
-  inkMuted: '#6B6476',
+  inkMuted: '#66616D',
   /** Hairlines and card borders. */
-  line: '#EFE7E0',
+  line: '#E8E4DD',
   /** Borders of inputs and outline buttons (3:1 on paper). */
-  lineStrong: '#8E8597',
-  /** Primary buttons: plum, the "+" and every main action. */
-  brand: '#2A2238',
-  onBrand: '#FBF7F2',
-  brandHover: '#3D3350',
-  /** A soft lilac wash: the selected tab, tags and selected states. */
-  brandTint: '#EEE8FF',
-  /** Links and selected labels: deep lilac. */
-  accentText: '#5B43C4',
+  lineStrong: '#8C8692',
+  /** The primary button: solid ink. */
+  brand: '#141217',
+  onBrand: '#FFFFFF',
+  brandHover: '#2B2830',
+  /** A soft marigold wash: selected chips, tags, menu tiles, unread rows. */
+  brandTint: '#FFF1CC',
+  /** Links and selected labels: deep amber. */
+  accentText: '#8A5300',
   /** Inverse: the selected filter chip. */
-  deep: '#2A2238',
-  onDeep: '#FBF7F2',
-  avatar: '#EEE8FF',
+  deep: '#141217',
+  onDeep: '#FFFFFF',
+  /** Initials avatars: a lilac wash, the logo's colour. */
+  avatar: '#EEE9FF',
   /** Labels laid over photos. */
-  overlay: 'rgba(42,34,56,0.72)',
-  /** Danger as text. The iOS red ("dangerFill") is for icons and fills only. */
-  danger: '#C4281C',
-  focus: '#5B43C4',
+  overlay: 'rgba(20,18,23,0.6)',
+  /** Danger as text. "dangerFill" is for icons and fills only. */
+  danger: '#C81E2A',
+  focus: '#B86E00',
 
-  /** "lilac dusk": the brand pastel. App icon, passport accents. Kept for the logo. */
+  /** Lilac Dusk: the logo's squircle, and lilac in celebrations. */
   coralBold: '#CDBEFF',
-  /** "sun": progress rings, highlights, the sun in the logo. Ink on it. */
-  coral: '#FF9F7A',
-  /** "butter": XP, streaks and legendary quests. Ink on it. */
-  xpGold: '#FFD66B',
-  /** Text-safe sun for XP numbers on paper. */
-  xpText: '#A8471F',
-  /** Epic rarity and level badges. Fill or icon colour. */
-  epic: '#8B6CF0',
-  /** Soft washes behind epic and gold badges, so their labels can stay ink. */
-  epicTint: '#EEE8FF',
-  goldTint: '#FFF3D1',
-  /** Labels on sun and butter fills: always plum ink, in both themes. */
-  onCoral: '#2A2238',
-  /** Stamp and category pastels. */
-  mint: '#CFE8C3',
-  peach: '#FFC9B5',
-  sky: '#BFE3F5',
-  lilac: '#CDBEFF',
-  sunny: '#FFE7A3',
-  /** States, iOS system colours: icons and fills only. */
-  success: '#34C759',
+  /** Marigold: the accent fill. Progress, Quest done, story rings, the create button. Ink on it. */
+  coral: '#FFB51F',
+  /** XP gold. Ink on it. */
+  xpGold: '#FFC233',
+  /** Text-safe XP colour on paper. */
+  xpText: '#8A5300',
+  /** Epic rarity: deep lilac. Fill or icon colour. */
+  epic: '#7C5CFF',
+  epicTint: '#F1EDFF',
+  goldTint: '#FFF2D3',
+  /** Labels on sun and gold fills: always ink, in both themes. */
+  onCoral: '#141217',
+  /** Icon-safe marigold (3:1 on paper): Respect given, streak flames. */
+  respect: '#B86E00',
+  /** Labels and icons on the dusk gradient: ink. */
+  onGradient: '#141217',
+  /** The dusk gradient, lilac to marigold, from the logo: level badge, profile banner, celebration. */
+  gradA: '#CDBEFF',
+  gradB: '#FFD7B0',
+  gradC: '#FFB51F',
+  /** Stamp and category tints. */
+  mint: '#D9F2DE',
+  peach: '#FFE2D3',
+  sky: '#D9ECFA',
+  lilac: '#E9E3FF',
+  sunny: '#FFF0C7',
+  /** Category icon colours, on their tint. */
+  mintInk: '#1D7A43',
+  peachInk: '#B4440A',
+  skyInk: '#1764A8',
+  lilacInk: '#5B3FD9',
+  sunnyInk: '#8A5A00',
+  /** States: icons and fills only. */
+  success: '#1FA35C',
   warning: '#FF9500',
-  dangerFill: '#FF3B30',
+  dangerFill: '#E5373F',
 };
 
 export type Colors = typeof light;
 
 const dark: Colors = {
-  surface: '#17141D',
-  surfaceRaised: '#221E2A',
-  surfaceSunk: '#2C2736',
-  ink: '#F6F1EA',
-  inkMuted: '#ABA3B6',
-  line: '#352F40',
-  lineStrong: '#7A7187',
-  brand: '#CDBEFF',
-  onBrand: '#2A2238',
-  brandHover: '#DCD1FF',
-  brandTint: '#2E2747',
-  accentText: '#CDBEFF',
-  deep: '#F6F1EA',
-  onDeep: '#17141D',
-  avatar: '#2E2747',
-  overlay: 'rgba(0,0,0,0.66)',
-  danger: '#FF7B72',
-  focus: '#CDBEFF',
+  surface: '#0F0E11',
+  surfaceRaised: '#1A181D',
+  surfaceSunk: '#252229',
+  ink: '#F6F3EE',
+  inkMuted: '#A39DAA',
+  line: '#2E2B33',
+  lineStrong: '#6F6976',
+  brand: '#F6F3EE',
+  onBrand: '#141217',
+  brandHover: '#FFFFFF',
+  brandTint: '#33270A',
+  accentText: '#FFC75A',
+  deep: '#F6F3EE',
+  onDeep: '#141217',
+  avatar: '#262038',
+  overlay: 'rgba(0,0,0,0.6)',
+  danger: '#FF7B7B',
+  focus: '#FFC23D',
 
   coralBold: '#CDBEFF',
-  coral: '#FFB08F',
-  xpGold: '#FFD66B',
-  xpText: '#FFB591',
-  epic: '#A98EFF',
-  epicTint: '#2E2650',
-  goldTint: '#3A3016',
-  onCoral: '#2A2238',
-  mint: '#3E5A37',
-  peach: '#6B3F31',
-  sky: '#24506A',
-  lilac: '#4B3F80',
-  sunny: '#6B5A1E',
-  success: '#30D158',
+  coral: '#FFB51F',
+  xpGold: '#FFC233',
+  xpText: '#FFC233',
+  epic: '#A78BFA',
+  epicTint: '#241D3D',
+  goldTint: '#2E2410',
+  onCoral: '#141217',
+  respect: '#FFC23D',
+  onGradient: '#141217',
+  gradA: '#CDBEFF',
+  gradB: '#FFD7B0',
+  gradC: '#FFB51F',
+  mint: '#132A1B',
+  peach: '#33190C',
+  sky: '#0F2333',
+  lilac: '#221C3D',
+  sunny: '#2E240A',
+  mintInk: '#5CD08A',
+  peachInk: '#FF9A62',
+  skyInk: '#6CB6F5',
+  lilacInk: '#B3A2FF',
+  sunnyInk: '#F2C23E',
+  success: '#34C26E',
   warning: '#FF9F0A',
   dangerFill: '#FF453A',
 };
@@ -109,53 +134,52 @@ export const colors = { light, dark };
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 5: 24, 6: 32, 7: 48, 8: 64 } as const;
 
 /** sm: chips and icon tiles; md: list groups and inputs; lg: quest cards and sheets; pill: buttons and XP bars. */
-export const radius = { sm: 8, md: 14, lg: 22, xl: 28, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 18, xl: 24, pill: 999 } as const;
 
 // Font family names match the keys passed to useFonts() in src/app/_layout.tsx.
-// Display: Bricolage Grotesque (titles and quest names). Text: Inter. Numbers: Doto, a dot-matrix face.
+// Instrument Sans for everything (headings in bold with tight tracking), and Instrument Serif italic only
+// for brand moments: greetings, the sign-in line, celebrations. Numbers are Instrument Sans, tabular.
 export const fonts = {
-  display900: 'BricolageGrotesque_800ExtraBold',
-  display800: 'BricolageGrotesque_800ExtraBold',
-  display700: 'BricolageGrotesque_700Bold',
-  display600: 'BricolageGrotesque_600SemiBold',
-  /** Dot-matrix numerals: streaks, XP, levels and stamp counts only. */
-  dots: 'Doto_900Black',
-  dotsBold: 'Doto_700Bold',
-  sans400: 'Inter_400Regular',
-  sans500: 'Inter_500Medium',
-  sans600: 'Inter_600SemiBold',
-  sans700: 'Inter_700Bold',
+  display900: 'InstrumentSans_700Bold',
+  display800: 'InstrumentSans_700Bold',
+  display700: 'InstrumentSans_600SemiBold',
+  display600: 'InstrumentSans_600SemiBold',
+  /** Instrument Serif italic: brand moments only. */
+  serif: 'InstrumentSerif_400Regular_Italic',
+  /** Numbers: streaks, XP, levels and counts. */
+  dots: 'InstrumentSans_700Bold',
+  dotsBold: 'InstrumentSans_600SemiBold',
+  sans400: 'InstrumentSans_400Regular',
+  sans500: 'InstrumentSans_500Medium',
+  sans600: 'InstrumentSans_600SemiBold',
+  sans700: 'InstrumentSans_700Bold',
 } as const;
 
-// letterSpacing is in points (em × size). Display styles carry the playful tone; text styles stay calm.
+// letterSpacing is in points (em × size). Headings are tight; text stays at its natural tracking.
 export const type = {
-  /** "xp-numeral": XP, levels and big stats, with tabular numbers. */
+  /** Big XP and level numbers. */
   'xp-numeral': {
-    fontFamily: fonts.dots,
+    fontFamily: fonts.display800,
     fontSize: 40,
     lineHeight: 44,
-    letterSpacing: 0,
+    letterSpacing: -1.4,
     fontVariant: ['tabular-nums'],
   },
-  /** "large-title". */
-  'display-xl': { fontFamily: fonts.display800, fontSize: 34, lineHeight: 40, letterSpacing: -0.9 },
-  /** "title-1". */
-  'display-lg': { fontFamily: fonts.display800, fontSize: 30, lineHeight: 36, letterSpacing: -0.8 },
-  /** "title-2". */
-  'display-md': { fontFamily: fonts.display700, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-  title: { fontFamily: fonts.display700, fontSize: 19, lineHeight: 24, letterSpacing: -0.2 },
-  /** Dot-matrix numerals for small stats and XP chips. */
-  dots: { fontFamily: fonts.dots, fontSize: 18, lineHeight: 20, fontVariant: ['tabular-nums'] },
-  /** "headline". */
-  'body-strong': { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 21 },
-  body: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 22 },
-  name: { fontFamily: fonts.sans700, fontSize: 14, lineHeight: 18 },
-  /** "subhead". */
-  'body-sm': { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 19 },
-  label: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 16 },
-  /** "caption". */
-  caption: { fontFamily: fonts.sans500, fontSize: 12, lineHeight: 16 },
-  micro: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 16, letterSpacing: 0.44, textTransform: 'uppercase' },
+  /** The brand voice: Instrument Serif italic, for greetings and celebrations. */
+  'display-serif': { fontFamily: fonts.serif, fontSize: 38, lineHeight: 42, letterSpacing: -0.6 },
+  'display-xl': { fontFamily: fonts.display800, fontSize: 32, lineHeight: 38, letterSpacing: -1.1 },
+  'display-lg': { fontFamily: fonts.display800, fontSize: 28, lineHeight: 34, letterSpacing: -0.9 },
+  'display-md': { fontFamily: fonts.display800, fontSize: 22, lineHeight: 28, letterSpacing: -0.5 },
+  title: { fontFamily: fonts.display700, fontSize: 18, lineHeight: 24, letterSpacing: -0.3 },
+  /** Small stats and counts, tabular. */
+  dots: { fontFamily: fonts.dots, fontSize: 18, lineHeight: 22, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
+  'body-strong': { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: fonts.sans400, fontSize: 16, lineHeight: 23 },
+  name: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20 },
+  'body-sm': { fontFamily: fonts.sans400, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.sans600, fontSize: 13, lineHeight: 17 },
+  caption: { fontFamily: fonts.sans500, fontSize: 12.5, lineHeight: 17 },
+  micro: { fontFamily: fonts.sans600, fontSize: 11, lineHeight: 15, letterSpacing: 0.6, textTransform: 'uppercase' },
 } as const;
 
 export type TypeVariant = keyof typeof type;
@@ -164,15 +188,15 @@ export type TypeVariant = keyof typeof type;
 export const shadows = {
   light: {
     card: {
-      shadowColor: '#2A2238',
-      shadowOpacity: 0.08,
-      shadowRadius: 20,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 3,
+      shadowColor: '#141217',
+      shadowOpacity: 0.06,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 2,
     },
     sheet: {
-      shadowColor: '#2A2238',
-      shadowOpacity: 0.16,
+      shadowColor: '#141217',
+      shadowOpacity: 0.14,
       shadowRadius: 24,
       shadowOffset: { width: 0, height: -6 },
       elevation: 12,
@@ -212,13 +236,20 @@ export const motion = {
 export type Category = 'outdoor' | 'food' | 'fitness' | 'culture' | 'chill';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
-/** Category tile colour, per the brand book. Ink text always sits on these. */
+/** Category tile colour: a tint for the tile, and the matching icon colour for that tint. */
 export const categoryColor: Record<Category, keyof Colors> = {
   outdoor: 'mint',
   food: 'peach',
   fitness: 'sky',
   culture: 'lilac',
   chill: 'sunny',
+};
+export const categoryInk: Record<Category, keyof Colors> = {
+  outdoor: 'mintInk',
+  food: 'peachInk',
+  fitness: 'skyInk',
+  culture: 'lilacInk',
+  chill: 'sunnyInk',
 };
 
 export const categoryLabel: Record<Category, string> = {

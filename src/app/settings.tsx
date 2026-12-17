@@ -119,7 +119,14 @@ export default function Settings() {
       <Section title="Profile">
         <View style={styles.row}>
           <Avatar name={profile?.name ?? ''} uri={profile?.avatarUrl} size={64} />
-          <Button variant="outline" size="sm" icon="camera" onPress={changePhoto} loading={photoBusy}>
+          <Button
+            variant="outline"
+            size="sm"
+            icon="camera"
+            onPress={changePhoto}
+            loading={photoBusy}
+            style={styles.center}
+          >
             Change photo
           </Button>
         </View>
@@ -140,8 +147,8 @@ export default function Settings() {
           multiline
         />
         {msg ? <Notice tone={msg.danger ? 'danger' : 'info'}>{msg.text}</Notice> : null}
-        <Button variant="secondary" onPress={save} loading={busy}>
-          Save
+        <Button block onPress={save} loading={busy}>
+          Save profile
         </Button>
       </Section>
 
@@ -210,6 +217,7 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
+  center: { alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   blockRow: {
     flexDirection: 'row',

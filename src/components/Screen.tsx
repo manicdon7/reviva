@@ -18,7 +18,7 @@ import { FadeIn, Squish } from './motion';
 import { T } from './Text';
 
 /**
- * One column, 480 px max, on the warm cream surface. Content rises in softly when the screen opens. `padded` (default) adds the 16 px gutter and 24 px between
+ * One column, 480 px max, on the screen surface. Content rises in softly when the screen opens. `padded` (default) adds the 16 px gutter and 24 px between
  * sections; list screens turn it off and let each row pad itself, edge to edge like the kit.
  */
 export function Screen({
@@ -54,8 +54,8 @@ export function Screen({
           <RefreshControl
             refreshing={!!refreshing}
             onRefresh={onRefresh}
-            tintColor={c.coral}
-            colors={[c.brand, c.coral, c.xpGold]}
+            tintColor={c.inkMuted}
+            colors={[c.brand]}
             progressBackgroundColor={c.surfaceRaised}
           />
         ) : undefined
@@ -99,7 +99,6 @@ export function Header({
   brand?: boolean;
 }) {
   const router = useRouter();
-  const { c } = useTheme();
   return (
     <View style={styles.header}>
       {back ? (
@@ -109,9 +108,9 @@ export function Header({
           accessibilityRole="button"
           accessibilityLabel="Back"
           scaleTo={0.9}
-          style={[styles.round, { backgroundColor: c.surfaceRaised, borderColor: c.line }]}
+          style={styles.round}
         >
-          <Icon name="chevron-left" size={26} />
+          <Icon name="chevron-left" size={24} weight="bold" />
         </Squish>
       ) : null}
       {brand ? (
@@ -186,7 +185,7 @@ export function Section({
   );
 }
 
-/** A rounded white card on the cream surface, with the brand's one shadow. */
+/** A white card with a hairline border and the one soft shadow (none in dark, where the border separates). */
 export function Card({
   children,
   style,
@@ -239,12 +238,11 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: radius.pill,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: -space[1],
+    marginLeft: -space[2],
   },
-  dot: { position: 'absolute', top: 9, right: 9, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
+  dot: { position: 'absolute', top: 8, right: 8, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
   section: { gap: space[3] },
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth * 2 },
   cardPad: { padding: space[4], gap: space[3] },

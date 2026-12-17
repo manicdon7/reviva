@@ -37,7 +37,7 @@ export default function Activity() {
       ) : null}
       {items && items.length === 0 ? (
         <EmptyState
-          icon="heart"
+          icon="respect"
           title="Nothing yet."
           body="When people give your posts Respect or comment, it shows up here."
         />

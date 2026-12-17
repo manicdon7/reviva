@@ -4,7 +4,7 @@ import { Button } from './Button';
 import { Squish } from './motion';
 import { T } from './Text';
 
-/** A meetup card: a coral-wash date tile, what and where, a head-count bar, and Join / Joined / Full. */
+/** A meetup card: a sun-wash date tile (solid ink once you have joined), what and where, a head-count bar, and Join / Joined / Full. */
 export function MeetupCard({
   day,
   time,
@@ -42,11 +42,11 @@ export function MeetupCard({
         outerStyle={styles.flex}
         style={styles.details}
       >
-        <View style={[styles.tile, { backgroundColor: joined ? c.coral : c.brandTint }]}>
-          <T color={joined ? 'onCoral' : 'accentText'} style={styles.day}>
+        <View style={[styles.tile, { backgroundColor: joined ? c.brand : c.brandTint }]}>
+          <T color={joined ? 'onBrand' : 'accentText'} style={styles.day}>
             {day}
           </T>
-          <T v="caption" color={joined ? 'onCoral' : 'accentText'} style={styles.time}>
+          <T v="caption" color={joined ? 'onBrand' : 'accentText'} style={styles.time}>
             {time}
           </T>
         </View>
@@ -57,6 +57,7 @@ export function MeetupCard({
           <T v="body-sm" color="inkMuted" numberOfLines={1}>
             {place}
           </T>
+          {max ? <HeadCount going={going} max={max} /> : null}
           <T v="caption" color="inkMuted">
             {[
               `${going}${max ? ` of ${max}` : ''} going`,
@@ -75,6 +76,7 @@ export function MeetupCard({
           icon={joined ? 'check' : undefined}
           disabled={full && !joined}
           onPress={onJoin}
+          style={styles.join}
         >
           {joined ? 'Joined' : full ? 'Full' : "I'm in"}
         </Button>
@@ -83,7 +85,20 @@ export function MeetupCard({
   );
 }
 
+/** A thin bar showing how full the meetup is. */
+function HeadCount({ going, max }: { going: number; max: number }) {
+  const { c } = useTheme();
+  const pct = Math.min(1, going / max);
+  return (
+    <View style={[styles.track, { backgroundColor: c.surfaceSunk }]}>
+      <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: pct >= 1 ? c.inkMuted : c.coral }]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  track: { height: 4, borderRadius: radius.pill, overflow: 'hidden', marginVertical: 3, maxWidth: 160 },
+  fill: { height: '100%', borderRadius: radius.pill },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -95,6 +110,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth * 2,
   },
   flex: { flex: 1 },
+  join: { alignSelf: 'center' },
   details: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   tile: { width: 56, height: 60, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   day: { fontFamily: fonts.display800, fontSize: 18, lineHeight: 21 },

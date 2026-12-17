@@ -3,15 +3,24 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
 import { LegalContent } from '@/components/LegalContent';
-import { Illustration } from '@/components/Illustration';
+import { Stamp } from '@/components/Stamp';
 import { Wordmark } from '@/components/Logo';
-import { FadeIn } from '@/components/motion';
+import { FadeIn, Pop } from '@/components/motion';
 import { Header, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { sendOtp, verifyOtp } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorText, normalisePhone } from '@/lib/format';
 import { space } from '@/theme';
+
+// The hero: a hand-stuck row of passport stamps, the brand's promise in one picture.
+const COLLAGE = [
+  { activity: 'swimming', size: 72, tilt: -10, lift: 18, z: 1 },
+  { activity: 'running', size: 84, tilt: 6, lift: 0, z: 2 },
+  { activity: 'drawing', size: 96, tilt: -3, lift: 10, z: 3 },
+  { activity: 'hiking', size: 84, tilt: 8, lift: 2, z: 2 },
+  { activity: 'cooking', size: 72, tilt: -7, lift: 20, z: 1 },
+] as const;
 
 export default function SignIn() {
   const { setMe } = useAuth();
@@ -75,11 +84,26 @@ export default function SignIn() {
         <FadeIn>
           <Wordmark size={30} />
         </FadeIn>
-        <FadeIn index={1} style={styles.art}>
-          <Illustration scene="trail" size={220} />
-        </FadeIn>
+        <View
+          style={styles.art}
+          accessible
+          accessibilityLabel="Passport stamps for swimming, running, drawing, hiking and cooking"
+        >
+          {COLLAGE.map((s, i) => (
+            <Pop key={s.activity} delay={150 + i * 90} style={{ marginTop: s.lift, zIndex: s.z }}>
+              <View style={{ marginHorizontal: -8 }}>
+                <Stamp activity={s.activity} size={s.size} tilt={s.tilt} />
+              </View>
+            </Pop>
+          ))}
+        </View>
         <FadeIn index={2} style={styles.copy}>
-          <T v="display-xl">Go do the thing.</T>
+          <T v="display-serif" style={styles.hero1}>
+            {'Go do the '}
+            <T v="display-serif" color="accentText" style={styles.hero1}>
+              thing.
+            </T>
+          </T>
           <T v="body" color="inkMuted">
             Set a goal. Finish it. Meet the people doing the same.
           </T>
@@ -154,7 +178,8 @@ const styles = StyleSheet.create({
   link: { textDecorationLine: 'underline' },
   content: { flexGrow: 1, justifyContent: 'center' },
   hero: { gap: space[4], paddingTop: space[6] },
-  art: { alignItems: 'center', paddingVertical: space[2] },
+  art: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', paddingVertical: space[4] },
   copy: { gap: space[2] },
+  hero1: { fontSize: 46, lineHeight: 50 },
   form: { gap: space[4] },
 });

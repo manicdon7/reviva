@@ -38,7 +38,7 @@ export function StoriesRow({
         <View>
           <Avatar name={me.name} uri={me.avatarUrl} size={56} ring="hairline" />
           <View style={[styles.plus, { backgroundColor: c.coral, borderColor: c.surface }]}>
-            <Icon name="plus" size={13} color="onCoral" />
+            <Icon name="plus" size={13} color="onCoral" weight="bold" />
           </View>
         </View>
         <T v="caption" numberOfLines={1} style={styles.name}>
@@ -67,7 +67,7 @@ export function StoriesRow({
 
 const styles = StyleSheet.create({
   wrap: { flexGrow: 0, width: '100%', alignSelf: 'stretch' },
-  row: { gap: space[2], paddingHorizontal: space[3], paddingTop: space[2], paddingBottom: space[3] },
+  row: { gap: space[3], paddingHorizontal: space[4], paddingTop: space[3], paddingBottom: space[4] },
   item: { width: 72, alignItems: 'center', gap: 6 },
   plus: {
     position: 'absolute',

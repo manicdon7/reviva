@@ -76,7 +76,8 @@ export default function Today() {
       }}
       header={
         <Header
-          title="Today"
+          title="This week"
+          back
           right={
             streak.days > 0 ? (
               <View style={styles.pill}>

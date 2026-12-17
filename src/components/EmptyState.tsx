@@ -14,7 +14,7 @@ const SCENE_FOR_ICON: Partial<Record<IconName, Scene>> = {
   'message-circle': 'chat',
   save: 'bookmark',
   bell: 'bell',
-  heart: 'bell',
+  respect: 'bell',
   search: 'search',
   compass: 'search',
 };

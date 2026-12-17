@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Animated, Dimensions, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { XPBar } from '@/components/Gamify';
+import { Gradient } from '@/components/Gradient';
 import { Icon } from '@/components/Icon';
 import { Stamp } from '@/components/Stamp';
 import { FadeIn, Pop, useCountUp, useReduceMotion } from '@/components/motion';
@@ -28,7 +29,7 @@ const Ctx = createContext<(c: Celebration) => void>(() => {});
 export const useCelebrate = () => useContext(Ctx);
 
 /**
- * The moment after posting proof. Golden Hour pastel confetti falls, the flame pops, the streak is the
+ * The moment after posting proof. Stamp-colour confetti falls, the flame pops, the streak is the
  * biggest number on screen, and a finished quest counts its XP into the level bar. Crossing a level
  * says so. With Reduce Motion it is a simple fade.
  */
@@ -89,7 +90,7 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
                 style={[
                   styles.ring,
                   {
-                    borderColor: c.lilac,
+                    borderColor: c.coral,
                     opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.6, 0] }),
                     transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.9] }) }],
                   },
@@ -103,9 +104,9 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
               </Pop>
             ) : (
               <Pop from={0.2}>
-                <View style={[styles.flame, { backgroundColor: item.completed ? c.xpGold : c.peach }]}>
-                  <Icon name={item.completed ? 'trophy' : 'flame'} size={44} color="onCoral" />
-                </View>
+                <Gradient style={styles.flame}>
+                  <Icon name={item.completed ? 'trophy' : 'flame'} size={44} color="onGradient" weight="fill" />
+                </Gradient>
               </Pop>
             )}
           </View>
@@ -116,7 +117,7 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
           <T v="xp-numeral" style={styles.center}>
             {String(item.streak)}
           </T>
-          <T v="title" style={styles.center}>{`${days} streak`}</T>
+          <T v="display-serif" style={[styles.center, styles.serifSm]}>{`${days} streak`}</T>
           <T v="body" color="inkMuted" style={styles.center}>
             {item.title}
           </T>
@@ -169,11 +170,13 @@ function Card({ item, onClose }: { item: Celebration; onClose: () => void }) {
   );
 }
 
-const CONFETTI_COLORS = ['#CDBEFF', '#FFC9B5', '#FF9F7A', '#FFE7A3', '#BFE3F5', '#CFE8C3'];
 const PIECES = 36;
 
 /** Brand-colour confetti that bursts from the top and falls past the card. Plays once. */
 function Confetti() {
+  const { c } = useTheme();
+  // Stamp colours: sun, lilac, gold, mint, sky, and a little ink.
+  const colors = [c.coral, c.coralBold, c.xpGold, c.mintInk, c.skyInk, c.ink];
   const [{ width, height }] = useState(() => Dimensions.get('window'));
   const [pieces] = useState(() =>
     Array.from({ length: PIECES }, (_, i) => ({
@@ -185,7 +188,7 @@ function Confetti() {
       duration: 1700 + Math.random() * 1100,
       size: 7 + Math.random() * 7,
       round: i % 3 === 0,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length]!,
+      color: colors[i % colors.length]!,
     })),
   );
   useEffect(() => {
@@ -248,6 +251,7 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-6deg' }],
   },
   center: { textAlign: 'center' },
+  serifSm: { fontSize: 28, lineHeight: 32 },
   dots: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginVertical: space[2] },
   dot: { width: 18, height: 8, borderRadius: radius.pill },
   xpBox: { borderRadius: radius.md, padding: space[3], gap: space[2], marginVertical: space[2] },

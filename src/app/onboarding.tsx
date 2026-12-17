@@ -69,7 +69,7 @@ function ChooseUsername() {
       }
     >
       <View style={styles.q}>
-        <T v="display-lg" accessibilityRole="header">
+        <T v="display-serif" accessibilityRole="header">
           {`Pick a username${me?.name ? `, ${me.name.split(' ')[0]}` : ''}`}
         </T>
         <T v="body" color="inkMuted">
@@ -326,7 +326,7 @@ function Question({
       <View style={styles.art}>
         <Illustration scene={scene} size={128} />
       </View>
-      <T v="display-lg" accessibilityRole="header">
+      <T v="display-serif" accessibilityRole="header">
         {title}
       </T>
       <T v="body" color="inkMuted">
