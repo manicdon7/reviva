@@ -32,7 +32,7 @@ describe('public site', () => {
       ['site.css', 'text/css'],
       ['icon.png', 'image/png'],
       ['og.png', 'image/png'],
-      ['archivo-800.ttf', 'font/ttf'],
+      ['bricolage-800.ttf', 'font/ttf'],
     ] as const) {
       const res = await t.app.inject({ method: 'GET', url: `/assets/${file}` });
       expect(res.statusCode, file).toBe(200);

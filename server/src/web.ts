@@ -50,7 +50,7 @@ function renderPrivacy(supportEmail: string | null) {
     ? `Questions or requests about your data: <a href="mailto:${escapeHtml(supportEmail)}">${escapeHtml(supportEmail)}</a>.`
     : 'Questions or requests about your data: use Report on any profile, post or chat in the app.';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Privacy and terms · Reviva</title><meta name="theme-color" content="#17705D"><link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/assets/site.css"></head>
+<title>Privacy and terms · Reviva</title><meta name="theme-color" content="#FBF7F2"><link rel="icon" href="/assets/favicon.png"><link rel="stylesheet" href="/assets/site.css?v=1.5.0"></head>
 <body><header class="bar"><a class="brand" href="/"><img src="/assets/icon.png" width="36" height="36" alt=""><span>Reviva</span></a></header>
 <main class="doc"><h1>Privacy and terms</h1>
 <h2>Privacy</h2>${PRIVACY.map(section).join('')}
