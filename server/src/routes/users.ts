@@ -14,7 +14,7 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
     const user = await db.users.findOne({ _id: id, onboarded: true });
     if (!user || (!id.equals(req.userId) && (await isBlocked(db, req.userId, id)))) throw notFound('This profile');
 
-    const [goal, done, posts, questCount, meetupCount] = await Promise.all([
+    const [goal, done, posts, questCount, meetupCount, xpTotal] = await Promise.all([
       db.goals.findOne({ userId: id, status: 'active' }),
       db.userQuests
         .aggregate<UserQuestDoc & { quest: QuestDoc }>([
@@ -28,6 +28,15 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
       queryFeed(db, req.userId, { authorId: id, limit: 30 }),
       db.userQuests.countDocuments({ userId: id, status: 'completed' }),
       db.meetups.countDocuments({ attendees: id, cancelled: false }),
+      // Lifetime XP: the sum over every finished quest, for levels.
+      db.userQuests
+        .aggregate<{ xp: number }>([
+          { $match: { userId: id, status: 'completed' } },
+          { $lookup: { from: 'quests', localField: 'questId', foreignField: '_id', as: 'quest' } },
+          { $unwind: '$quest' },
+          { $group: { _id: null, xp: { $sum: '$quest.xp' } } },
+        ])
+        .toArray(),
     ]);
 
     return {
@@ -43,6 +52,7 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
       streak: user.streak,
       questCount,
       meetupCount,
+      xp: xpTotal[0]?.xp ?? 0,
       completedQuests: done.map((uq) => toUserQuest(uq, uq.quest)),
       posts: posts.map((p) => ({ id: p.id, mediaUrl: p.mediaUrl, activity: p.activity, createdAt: p.createdAt })),
     };

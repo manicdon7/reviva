@@ -320,6 +320,8 @@ export type PublicProfile = {
   streak: Streak;
   questCount: number;
   meetupCount: number;
+  /** Lifetime XP from finished quests. Optional: older servers leave it out. */
+  xp?: number;
   completedQuests: UserQuest[];
   posts: { id: string; mediaUrl: string; activity: Activity; createdAt: string }[];
 };

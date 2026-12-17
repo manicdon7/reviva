@@ -135,5 +135,10 @@ describe('activity inbox and profile counts', () => {
     });
     const profile = await get(me, `/v1/users/${me.id}`);
     expect(profile).toMatchObject({ questCount: 1, meetupCount: 1 });
+    // Lifetime XP is the sum over finished quests, for levels in the app.
+    expect(profile.xp).toBeGreaterThan(0);
+    expect(profile.xp).toBe(
+      profile.completedQuests.reduce((n: number, uq: { quest: { xp: number } }) => n + uq.quest.xp, 0),
+    );
   });
 });
