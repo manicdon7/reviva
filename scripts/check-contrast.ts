@@ -7,7 +7,7 @@ const channel = (v: number) => {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 };
 function luminance(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(hex.slice(1, 7), 16);
   return 0.2126 * channel(n >> 16) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
 }
 function ratio(a: string, b: string) {
@@ -41,6 +41,24 @@ const pairs: Pair[] = [
   ['focus', 'surfaceRaised', UI],
   ['brand', 'surface', UI],
   ['brand', 'surfaceRaised', UI],
+  // Brand fills carry ink labels, never white.
+  ['onCoral', 'coral', TEXT],
+  ['onCoral', 'xpGold', TEXT],
+  ['ink', 'epicTint', TEXT],
+  ['ink', 'goldTint', TEXT],
+  ['xpText', 'goldTint', TEXT],
+  ['epic', 'surface', UI],
+  // Category tiles.
+  ['ink', 'mint', TEXT],
+  ['ink', 'peach', TEXT],
+  ['ink', 'sky', TEXT],
+  ['ink', 'lilac', TEXT],
+  ['ink', 'sunny', TEXT],
+  // XP numbers on surfaces.
+  ['xpText', 'surface', TEXT],
+  ['xpText', 'surfaceRaised', TEXT],
+  ['accentText', 'surfaceSunk', TEXT],
+  ['inkMuted', 'brandTint', TEXT],
 ];
 
 let failures = 0;
