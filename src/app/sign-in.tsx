@@ -3,6 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
 import { LegalContent } from '@/components/LegalContent';
+import { Illustration } from '@/components/Illustration';
+import { Wordmark } from '@/components/Logo';
+import { FadeIn } from '@/components/motion';
 import { Header, Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { sendOtp, verifyOtp } from '@/lib/api';
@@ -69,10 +72,18 @@ export default function SignIn() {
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
       <View style={styles.hero}>
-        <T v="display-xl" accessibilityRole="header">
-          Reviva
-        </T>
-        <T v="title">Set a goal. Finish it. Meet the people doing the same.</T>
+        <FadeIn>
+          <Wordmark size={30} />
+        </FadeIn>
+        <FadeIn index={1} style={styles.art}>
+          <Illustration scene="trail" size={220} />
+        </FadeIn>
+        <FadeIn index={2} style={styles.copy}>
+          <T v="display-xl">Go do the thing.</T>
+          <T v="body" color="inkMuted">
+            Set a goal. Finish it. Meet the people doing the same.
+          </T>
+        </FadeIn>
       </View>
       {!sentTo ? (
         <View style={styles.form}>
@@ -142,6 +153,8 @@ const styles = StyleSheet.create({
   legal: { textAlign: 'center', paddingVertical: space[4] },
   link: { textDecorationLine: 'underline' },
   content: { flexGrow: 1, justifyContent: 'center' },
-  hero: { gap: space[3], paddingTop: space[8] },
+  hero: { gap: space[4], paddingTop: space[6] },
+  art: { alignItems: 'center', paddingVertical: space[2] },
+  copy: { gap: space[2] },
   form: { gap: space[4] },
 });

@@ -5,6 +5,9 @@ import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice } from '@/components/Field';
+import { XPBar } from '@/components/Gamify';
+import { Illustration, type Scene } from '@/components/Illustration';
+import { FadeIn } from '@/components/motion';
 import { UsernameField, type UsernameState } from '@/components/UsernameField';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/Text';
@@ -16,7 +19,7 @@ import { ApiError } from '@/lib/http';
 import { getCoords } from '@/lib/location';
 import { refreshActivities } from '@/lib/useActivities';
 import { normaliseUsername } from '@shared/api';
-import { radius, space, useTheme } from '@/theme';
+import { space } from '@/theme';
 
 const LEVELS: { id: SkillLevel; label: string }[] = [
   { id: 'beginner', label: 'New to it' },
@@ -178,7 +181,11 @@ function Steps() {
       <Progress step={step} />
 
       {step === 0 && (
-        <Question title="Let's set you up" sub="Both are required. People find you by your username.">
+        <Question
+          title="Let's set you up"
+          sub="Both are required. People find you by your username."
+          scene={SCENES[0]!}
+        >
           <Field
             label="Your name"
             placeholder="Priya"
@@ -195,6 +202,7 @@ function Steps() {
       {step === 1 && (
         <Question
           title="What are you into?"
+          scene={SCENES[1]!}
           sub="Pick as many as you like, or add your own. Then tell us how often you do each."
         >
           <ActivityPicker selected={picked} onToggle={toggle} />
@@ -217,7 +225,11 @@ function Steps() {
       )}
 
       {step === 2 && (
-        <Question title="What is your main goal?" sub="One goal. Your weekly quests are built around it.">
+        <Question
+          title="What is your main goal?"
+          sub="One goal. Your weekly quests are built around it."
+          scene={SCENES[2]!}
+        >
           <View style={styles.chips}>
             {picked.map((a) => (
               <Chip
@@ -257,6 +269,7 @@ function Steps() {
       {step === 3 && (
         <Question
           title="What have you never tried?"
+          scene={SCENES[3]!}
           sub="Optional. Something you have avoided but would be good for you. We use it to pick stretch quests."
         >
           <ActivityPicker
@@ -271,6 +284,7 @@ function Steps() {
       {step === 4 && (
         <Question
           title="Find people near you"
+          scene={SCENES[4]!}
           sub="Nearby posts and meetups use your area, rounded to about 1 km. Your exact location is never shown."
         >
           <T v="body-sm" color="inkMuted">
@@ -282,20 +296,36 @@ function Steps() {
   );
 }
 
+const SCENES: Scene[] = ['trail', 'search', 'trophy', 'map', 'friends'];
+
+/** Five coral segments; the current one fills as you arrive. */
 function Progress({ step }: { step: number }) {
-  const { c } = useTheme();
   return (
     <View style={styles.progress} accessibilityLabel={`Step ${step + 1} of ${STEPS}`} accessibilityRole="progressbar">
       {Array.from({ length: STEPS }, (_, i) => (
-        <View key={i} style={[styles.seg, { backgroundColor: i <= step ? c.brand : c.surfaceSunk }]} />
+        <XPBar key={i} progress={i <= step ? 1 : 0} height={6} style={styles.seg} />
       ))}
     </View>
   );
 }
 
-function Question({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+/** One step: a small scene, the question and its controls, rising in each time the step changes. */
+function Question({
+  title,
+  sub,
+  scene,
+  children,
+}: {
+  title: string;
+  sub: string;
+  scene: Scene;
+  children: React.ReactNode;
+}) {
   return (
-    <View style={styles.q}>
+    <FadeIn key={title} style={styles.q}>
+      <View style={styles.art}>
+        <Illustration scene={scene} size={128} />
+      </View>
       <T v="display-lg" accessibilityRole="header">
         {title}
       </T>
@@ -303,14 +333,15 @@ function Question({ title, sub, children }: { title: string; sub: string; childr
         {sub}
       </T>
       {children}
-    </View>
+    </FadeIn>
   );
 }
 
 const styles = StyleSheet.create({
-  progress: { flexDirection: 'row', gap: space[1], paddingTop: space[6] },
-  seg: { flex: 1, height: 6, borderRadius: radius.pill },
+  progress: { flexDirection: 'row', gap: space[1], paddingTop: space[5] },
+  seg: { flex: 1 },
   q: { gap: space[4] },
+  art: { alignItems: 'flex-start' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   levelRow: { gap: space[2] },
   footer: { gap: space[2] },
