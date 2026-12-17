@@ -1,14 +1,16 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import { fonts, radius, space, useTheme } from '@/theme';
+import { useState, type ReactNode } from 'react';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { tap } from '@/lib/haptics';
+import { fonts, motion, radius, space, useTheme, type Colors } from '@/theme';
 import { Icon, type IconName } from './Icon';
-import { usePressScale } from './usePress';
+import { useReduceMotion } from './motion';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+type Variant = 'primary' | 'coral' | 'secondary' | 'outline' | 'ghost' | 'danger';
 
 /**
- * Soft corners, 44 px tall (40 small), one primary per screen.
- * primary: green; secondary: grey fill ("Edit profile"); outline: "Not now"; ghost: green text ("Skip").
+ * Pills, 50 pt tall (40 small), from the brand book. They squash under the finger and spring back.
+ * primary: coral-deep with a white label, one per screen; coral: the brand pill with an ink label;
+ * secondary: a quiet fill ("Edit profile"); outline: "Not now"; ghost: coral-deep text ("Skip").
  */
 export function Button({
   children,
@@ -34,62 +36,77 @@ export function Button({
   accessibilityLabel?: string;
 }) {
   const { c } = useTheme();
-  const press = usePressScale();
+  const reduce = useReduceMotion();
+  const [scale] = useState(() => new Animated.Value(1));
   const palette = (
     {
       primary: { bg: c.brand, fg: 'onBrand', border: 'transparent', pressed: c.brandHover },
+      coral: { bg: c.coral, fg: 'onCoral', border: 'transparent', pressed: c.coral },
       secondary: { bg: c.surfaceSunk, fg: 'ink', border: 'transparent', pressed: c.line },
-      outline: { bg: c.surface, fg: 'ink', border: c.lineStrong, pressed: c.surfaceSunk },
-      ghost: { bg: 'transparent', fg: 'accentText', border: 'transparent', pressed: c.surfaceSunk },
-      danger: { bg: c.surface, fg: 'danger', border: c.danger, pressed: c.surfaceSunk },
-    } as const
+      outline: { bg: 'transparent', fg: 'ink', border: c.lineStrong, pressed: c.surfaceSunk },
+      ghost: { bg: 'transparent', fg: 'accentText', border: 'transparent', pressed: c.brandTint },
+      danger: { bg: 'transparent', fg: 'danger', border: c.danger, pressed: c.surfaceSunk },
+    } satisfies Record<Variant, { bg: string; fg: keyof Colors; border: string; pressed: string }>
   )[variant];
   const off = disabled || loading;
+  const spring = (to: number) => {
+    if (reduce) return;
+    Animated.spring(scale, { toValue: to, damping: 14, stiffness: 340, mass: 0.6, useNativeDriver: true }).start();
+  };
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        if (variant === 'primary' || variant === 'coral') tap();
+        onPress?.();
+      }}
+      onPressIn={() => spring(motion.pressScale)}
+      onPressOut={() => spring(1)}
       disabled={off}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (typeof children === 'string' ? children : undefined)}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
-      style={({ pressed }) => [
-        styles.base,
-        size === 'sm' ? styles.sm : styles.md,
-        variant === 'ghost' && styles.ghost,
-        { backgroundColor: pressed ? palette.pressed : palette.bg, borderColor: palette.border },
-        block && styles.block,
-        off && styles.disabled,
-        press(pressed),
-        style,
-      ]}
+      style={[block ? styles.block : styles.inline, style]}
     >
-      {loading ? (
-        <ActivityIndicator color={c[palette.fg]} />
-      ) : (
-        <>
-          {icon ? <Icon name={icon} size={18} color={palette.fg} /> : null}
-          <Text style={[size === 'sm' ? styles.labelSm : styles.label, { color: c[palette.fg] }]}>{children}</Text>
-        </>
+      {({ pressed }) => (
+        <Animated.View
+          style={[
+            styles.base,
+            size === 'sm' ? styles.sm : styles.md,
+            variant === 'ghost' && styles.ghost,
+            { backgroundColor: pressed ? palette.pressed : palette.bg, borderColor: palette.border },
+            off && styles.disabled,
+            { transform: [{ scale }] },
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator color={c[palette.fg]} />
+          ) : (
+            <>
+              {icon ? <Icon name={icon} size={size === 'sm' ? 16 : 19} color={palette.fg} /> : null}
+              <Text style={[size === 'sm' ? styles.labelSm : styles.label, { color: c[palette.fg] }]}>{children}</Text>
+            </>
+          )}
+        </Animated.View>
       )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
+  inline: { alignSelf: 'flex-start' },
+  block: { alignSelf: 'stretch' },
   base: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space[2],
-    borderWidth: 1,
-    borderRadius: radius.md,
-    alignSelf: 'flex-start',
+    borderWidth: 1.5,
+    borderRadius: radius.pill,
   },
-  md: { minHeight: 44, paddingHorizontal: 20 },
+  md: { minHeight: 50, paddingHorizontal: 22 },
   sm: { minHeight: 40, paddingHorizontal: space[4] },
-  ghost: { paddingHorizontal: space[2] },
-  block: { alignSelf: 'stretch' },
+  ghost: { paddingHorizontal: space[3] },
   disabled: { opacity: 0.45 },
-  label: { fontFamily: fonts.sans600, fontSize: 15, lineHeight: 20 },
-  labelSm: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 20 },
+  label: { fontFamily: fonts.sans600, fontSize: 16, lineHeight: 20 },
+  labelSm: { fontFamily: fonts.sans600, fontSize: 14, lineHeight: 18 },
 });

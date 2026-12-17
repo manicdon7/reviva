@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { tap } from '@/lib/haptics';
 import { radius, space, useTheme } from '@/theme';
 import { Icon, type IconName } from './Icon';
+import { Squish } from './motion';
 import { T } from './Text';
 
 /**
- * Two kinds, from the kit:
- * - filter chips (default): grey pills; the selected one turns ink. With onPress they are toggles.
- * - tags (`tone="tag"`): small green labels such as "Daily", "+40 XP", "Personal best".
+ * Two kinds:
+ * - filter chips (default): soft pills; the selected one turns ink. With onPress they are toggles
+ *   that squish and tick.
+ * - tags (`tone="tag"`): small coral-wash labels such as "Daily", "Personal best".
  */
 export function Chip({
   children,
@@ -33,7 +36,7 @@ export function Chip({
       </View>
     );
   }
-  const bg = selected ? c.deep : c.surfaceSunk;
+  const bg = selected ? c.deep : c.surfaceRaised;
   const fg = selected ? 'onDeep' : 'ink';
   const inner = (
     <>
@@ -43,18 +46,23 @@ export function Chip({
       </T>
     </>
   );
-  if (!onPress) return <View style={[styles.pill, { backgroundColor: bg }]}>{inner}</View>;
+  const look = [styles.pill, { backgroundColor: bg, borderColor: selected ? c.deep : c.line }];
+  if (!onPress) return <View style={look}>{inner}</View>;
   return (
-    <Pressable
-      onPress={onPress}
+    <Squish
+      onPress={() => {
+        tap();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityLabel={typeof children === 'string' ? children : undefined}
       accessibilityState={{ selected: !!selected }}
       hitSlop={6}
-      style={({ pressed }) => [styles.pill, { backgroundColor: pressed && !selected ? c.line : bg }]}
+      scaleTo={0.94}
+      style={look}
     >
       {inner}
-    </Pressable>
+    </Squish>
   );
 }
 
@@ -64,9 +72,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    minHeight: 32,
+    minHeight: 34,
     paddingHorizontal: 14,
     borderRadius: radius.pill,
+    borderWidth: 1,
   },
   tag: {
     flexDirection: 'row',
@@ -75,7 +84,7 @@ const styles = StyleSheet.create({
     gap: space[1],
     minHeight: 24,
     paddingHorizontal: 10,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
   },
   tagText: { fontSize: 12 },
 });
