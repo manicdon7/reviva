@@ -7,7 +7,7 @@ import { Chip } from '@/components/Chip';
 import { Field, Notice, SwitchRow } from '@/components/Field';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { createPost, getThisWeek, getUserQuest } from '@/lib/api';
+import { createPost, getProfile, getThisWeek, getUserQuest } from '@/lib/api';
 import { activityIcon, FEELINGS } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { useCelebrate } from '@/lib/celebrate';
@@ -79,6 +79,13 @@ export default function NewPost() {
         visibility,
         location: coords,
       });
+      const completed = progress?.status === 'completed';
+      // A finished quest moves your level: read the new lifetime XP for the level bar (best effort).
+      const totalXp = completed
+        ? await getProfile(me)
+            .then((p) => p.xp)
+            .catch(() => undefined)
+        : undefined;
       router.dismissTo('/');
       void refreshMe(); // the streak on your profile moves straight away
       if (progress)
@@ -86,7 +93,9 @@ export default function NewPost() {
           title: uq.quest.title,
           progress: { done: progress.progress, target: progress.target },
           streak: progress.streak,
-          completed: progress.status === 'completed',
+          completed,
+          xp: uq.quest.xp,
+          totalXp,
         });
     } catch (e) {
       setError(errorText(e));
