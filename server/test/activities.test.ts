@@ -1,5 +1,8 @@
+import { ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { activityLabel, normaliseActivity } from '../../shared/api.js';
+import { ACTIVITY_IDS, CATALOG, activityLabel, normaliseActivity } from '../../shared/api.js';
+import { allQuests } from '../src/seed/seed.js';
+import { migrateLegacyActivities } from '../src/services/activities.js';
 import { onboard, signIn, startApp, upload, weekQuests, type TestCtx } from './helpers.js';
 
 let t: TestCtx;
@@ -10,193 +13,179 @@ afterAll(async () => {
   await t.stop();
 });
 
+const call = (method: 'GET' | 'PUT' | 'POST', url: string, u: { auth: Record<string, string> }, payload?: object) =>
+  t.app.inject({ method, url: `/v1${url}`, headers: u.auth, payload });
+
 describe('activity names', () => {
-  it('normalises, labels and rejects', () => {
+  it('normalises and labels', () => {
     expect(normaliseActivity('  Rock   Climbing ')).toBe('rock climbing');
-    expect(normaliseActivity('நடனம்')).toBe('நடனம்');
     expect(normaliseActivity('a')).toBeNull();
-    expect(normaliseActivity('x'.repeat(31))).toBeNull();
     expect(normaliseActivity('<script>')).toBeNull();
     expect(activityLabel('rock climbing')).toBe('Rock Climbing');
-    expect(activityLabel('hot-yoga')).toBe('Hot-Yoga');
   });
 });
 
-describe('any activity', () => {
-  it('lets people follow as many activities as they like, merging near-duplicates', async () => {
-    const many = Array.from({ length: 12 }, (_, i) => ({
-      activity: `hobby number ${i}`,
-      skillLevel: 'beginner' as const,
-    }));
-    const u = await signIn(t.app);
-    const res = await t.app.inject({
-      method: 'POST',
-      url: '/v1/me/onboarding',
-      headers: u.auth,
-      payload: {
-        username: `user${Math.random().toString(36).slice(2, 8)}`,
-        name: 'Many Hobbies',
-        interests: [...many, { activity: 'Hobby  Number 0', skillLevel: 'advanced' }],
-        goal: { title: 'Try everything once', category: 'hobby number 3' },
-        neverTried: null,
-      },
-    });
-    expect(res.statusCode).toBe(200);
-    expect(res.json().interests).toHaveLength(12);
-    expect(res.json().interests[0]).toEqual({ activity: 'hobby number 0', skillLevel: 'advanced' }); // the latest choice wins
-
-    const tooMany = Array.from({ length: 21 }, (_, i) => ({ activity: `thing ${i}`, skillLevel: 'beginner' }));
-    const refuse = await t.app.inject({
-      method: 'PUT',
-      url: '/v1/me/interests',
-      headers: u.auth,
-      payload: { interests: tooMany },
-    });
-    expect(refuse.statusCode).toBe(400);
-  });
-
-  it('rejects unusable names with a readable message', async () => {
-    const u = await signIn(t.app);
-    for (const bad of ['x', '<b>hi</b>', 'a'.repeat(31)]) {
-      const res = await t.app.inject({
-        method: 'POST',
-        url: '/v1/me/onboarding',
-        headers: u.auth,
-        payload: {
-          username: `user${Math.random().toString(36).slice(2, 8)}`,
-          name: 'Test',
-          interests: [{ activity: bad, skillLevel: 'beginner' }],
-          goal: { title: 'Anything goes', category: 'running' },
-          neverTried: null,
-        },
-      });
-      expect(res.statusCode).toBe(400);
-      expect(res.json().error.message).toMatch(/2 to 30 letters/);
+describe('the activity catalog', () => {
+  it('is a big, tidy list with real safety guidance on the risky ones', () => {
+    expect(ACTIVITY_IDS.length).toBeGreaterThanOrEqual(80);
+    expect(new Set(ACTIVITY_IDS).size).toBe(ACTIVITY_IDS.length);
+    for (const e of CATALOG) {
+      expect(e.id).toBe(e.id.toLowerCase());
+      if (e.risk !== 'low') expect(e.tips.length, `${e.id} needs safety tips`).toBeGreaterThan(0);
     }
   });
 
-  it('gives an activity with no library quests its own daily and weekly quests', async () => {
-    const u = await onboard(t.app, [{ activity: 'Rock Climbing', skillLevel: 'beginner' }], {
-      goal: { title: 'Climb a 6a route', category: 'rock climbing' },
-    });
-    const qs = await weekQuests(t.app, u);
-    const daily = qs.find((q) => q.quest.type === 'daily');
-    const weekly = qs.find((q) => q.quest.type === 'weekly');
-    expect(daily?.quest.title).toBe('Practise Rock Climbing for 15 minutes');
-    expect(weekly?.quest.title).toBe('Do Rock Climbing 3 times this week');
-    expect(weekly?.quest.targetCount).toBe(3);
-    expect(qs.find((q) => q.quest.type === 'stretch')?.quest.activity).not.toBe('rock climbing');
-    // Asking again, or another person following it, does not duplicate the templates.
-    await onboard(t.app, [{ activity: 'rock climbing', skillLevel: 'beginner' }]);
-    expect(await t.db.quests.countDocuments({ activity: 'rock climbing', authorId: null })).toBe(2);
+  it('gives every activity a ladder of real quests', () => {
+    const quests = allQuests();
+    const titles = quests.map((q) => q[0]);
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const id of ACTIVITY_IDS) {
+      const mine = quests.filter((q) => q[1] === id);
+      const count = (type: string, difficulty?: number) =>
+        mine.filter((q) => q[2] === type && (difficulty === undefined || q[3] === difficulty)).length;
+      expect(count('daily'), `${id} dailies`).toBeGreaterThanOrEqual(2);
+      expect(count('daily', 1), `${id} easy dailies`).toBeGreaterThanOrEqual(1);
+      expect(count('weekly'), `${id} weeklies`).toBeGreaterThanOrEqual(2);
+      expect(count('stretch'), `${id} stretches`).toBeGreaterThanOrEqual(1);
+    }
+    for (const [title] of quests) {
+      expect(title.length).toBeLessThanOrEqual(80);
+      expect(title).toMatch(/^[A-Z]/);
+    }
   });
 
-  it('uses curated quests for the new suggested activities', async () => {
-    const u = await onboard(t.app, [{ activity: 'yoga', skillLevel: 'beginner' }]);
-    const qs = await weekQuests(t.app, u);
-    expect(qs.find((q) => q.quest.type === 'daily')?.quest.activity).toBe('yoga');
-    expect(await t.db.quests.countDocuments({ activity: 'yoga', generated: true })).toBe(0);
+  it('puts the first safety note into the description of risky quests', () => {
+    const climbing = allQuests().filter((q) => q[1] === 'rock climbing');
+    expect(climbing.length).toBeGreaterThan(5);
+    for (const q of climbing) expect(q[6]).toContain('Safety:');
   });
 
-  it('adds activities and changes the goal later, and quests follow', async () => {
-    const u = await onboard(t.app, [{ activity: 'running', skillLevel: 'beginner' }]);
-    const added = await t.app.inject({
-      method: 'PUT',
-      url: '/v1/me/interests',
-      headers: u.auth,
-      payload: {
-        interests: [
-          { activity: 'running', skillLevel: 'beginner' },
-          { activity: 'Pottery', skillLevel: 'intermediate' },
-        ],
-      },
-    });
-    expect(added.json().interests.map((i: { activity: string }) => i.activity)).toEqual(['running', 'pottery']);
+  it('is what GET /activities returns, with category and risk', async () => {
+    const u = await signIn(t.app);
+    const list = (await call('GET', '/activities', u)).json() as { name: string; category: string; risk: string }[];
+    expect(list.map((a) => a.name).sort()).toEqual([...ACTIVITY_IDS].sort());
+    expect(list.find((a) => a.name === 'rock climbing')).toMatchObject({ category: 'outdoor', risk: 'high' });
+  });
+});
 
-    const goal = await t.app.inject({
-      method: 'PUT',
-      url: '/v1/me/goal',
-      headers: u.auth,
-      payload: { title: 'Throw 5 bowls', category: 'Pottery' },
+describe('only catalog activities are accepted', () => {
+  const onboarding = (activity: string, username: string) => ({
+    username,
+    name: 'Some Person',
+    interests: [{ activity, skillLevel: 'beginner' }],
+    goal: { title: 'Do it every week', category: activity },
+    neverTried: null,
+  });
+
+  it('turns away anything that is not on the list', async () => {
+    const u = await signIn(t.app);
+    const res = await call('POST', '/me/onboarding', u, onboarding('kite flying', 'kite_person'));
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.message).toMatch(/Pick an activity from the list/);
+    for (const bad of ['<b>', 'x'.repeat(40), '']) {
+      expect((await call('POST', '/me/onboarding', u, onboarding(bad, 'kite_person'))).statusCode).toBe(400);
+    }
+  });
+
+  it('understands other names and fixes clear misspellings', async () => {
+    const u = await signIn(t.app);
+    const res = await call('POST', '/me/onboarding', u, {
+      ...onboarding('Soccer', 'soccer_fan'),
+      interests: [
+        { activity: 'Soccer', skillLevel: 'beginner' },
+        { activity: 'swiming', skillLevel: 'intermediate' },
+      ],
     });
-    expect(goal.json().goal).toMatchObject({ title: 'Throw 5 bowls', category: 'pottery' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().interests.map((i: { activity: string }) => i.activity)).toEqual(['football', 'swimming']);
+  });
+
+  it('lets people follow up to 20, and no more', async () => {
+    const many = ACTIVITY_IDS.slice(0, 21).map((activity) => ({ activity, skillLevel: 'beginner' }));
+    const u = await onboard(t.app);
+    expect((await call('PUT', '/me/interests', u, { interests: many.slice(0, 20) })).statusCode).toBe(200);
+    expect((await call('PUT', '/me/interests', u, { interests: many })).statusCode).toBe(400);
+    expect((await call('PUT', '/me/interests', u, { interests: [] })).statusCode).toBe(400);
+  });
+
+  it('applies to goals, meetups, custom quests and feed filters too', async () => {
+    const u = await onboard(t.app);
+    expect((await call('PUT', '/me/goal', u, { title: 'Fly a kite daily', category: 'kite flying' })).statusCode).toBe(
+      400,
+    );
     expect(
-      await t.db.goals.countDocuments({ userId: new (await import('mongodb')).ObjectId(u.id), status: 'active' }),
-    ).toBe(1);
+      (await call('PUT', '/me/goal', u, { title: 'Throw 5 bowls', category: 'Pottery' })).json().goal.category,
+    ).toBe('pottery');
     expect(
-      (await t.app.inject({ method: 'PUT', url: '/v1/me/interests', headers: u.auth, payload: { interests: [] } }))
+      (await call('POST', '/user-quests', u, { title: 'Fly kites', activity: 'kite flying', targetCount: 2 }))
         .statusCode,
     ).toBe(400);
+    expect((await call('GET', '/feed?activity=kite%20flying', u)).statusCode).toBe(400);
   });
 
-  it('lists activities in use, most popular first, next to the suggestions', async () => {
-    await onboard(t.app, [{ activity: 'kite flying', skillLevel: 'beginner' }]);
-    await onboard(t.app, [{ activity: 'kite flying', skillLevel: 'beginner' }]);
-    const u = await signIn(t.app);
-    const list = (await t.app.inject({ method: 'GET', url: '/v1/activities', headers: u.auth })).json() as {
-      name: string;
-      count: number;
-    }[];
-    expect(
-      list
-        .slice(0, 2)
-        .map((a) => a.name)
-        .sort(),
-    ).toEqual(['kite flying', 'rock climbing']);
-    expect(list.slice(0, 2).every((a) => a.count === 2)).toBe(true);
-    expect(list.map((a) => a.name)).toContain('swimming'); // suggestions stay even with no users
-    expect(list.every((a, i) => i === 0 || list[i - 1]!.count >= a.count)).toBe(true);
-    const idle = list.filter((a) => a.count === 0).map((a) => a.name);
-    expect(idle.slice(0, 3)).toEqual(['swimming', 'badminton', 'cycling'].filter((n) => idle.includes(n)).slice(0, 3)); // suggested order, not A to Z
-  });
-
-  it('works end to end for a custom activity: post, filter the feed, host a meetup', async () => {
-    const u = await onboard(t.app, [{ activity: 'kite flying', skillLevel: 'beginner' }]);
-    const [daily] = await weekQuests(t.app, u);
-    const post = await t.app.inject({
-      method: 'POST',
-      url: '/v1/posts',
-      headers: u.auth,
-      payload: {
-        userQuestId: daily!.id,
-        mediaId: await upload(t.app, u),
-        caption: null,
-        feelingTag: null,
-        visibility: 'public',
-        location: null,
-      },
+  it('works end to end for a catalog activity: post, filter the feed, host a meetup', async () => {
+    const u = await onboard(t.app, [{ activity: 'rock climbing', skillLevel: 'beginner' }]);
+    const qs = await weekQuests(t.app, u);
+    const daily = qs.find((q) => q.quest.type === 'daily')!;
+    expect(daily.quest.activity).toBe('rock climbing');
+    expect(daily.quest.risk).toBe('high');
+    expect(daily.quest.safetyTips.length).toBeGreaterThan(0);
+    await call('POST', `/user-quests/${daily.id}/accept`, u, { ackSafety: true });
+    const post = await call('POST', '/posts', u, {
+      userQuestId: daily.id,
+      mediaId: await upload(t.app, u),
+      caption: 'Top of the wall',
+      feelingTag: null,
+      visibility: 'public',
+      location: null,
     });
     expect(post.statusCode).toBe(201);
-    const feed = (
-      await t.app.inject({ method: 'GET', url: '/v1/feed?activity=Kite%20Flying', headers: u.auth })
-    ).json();
-    expect(feed).toHaveLength(1);
-    expect(feed[0].activity).toBe('kite flying');
-
-    const meetup = await t.app.inject({
-      method: 'POST',
-      url: '/v1/meetups',
-      headers: u.auth,
-      payload: {
-        activity: 'Kite Flying',
-        title: 'Kites at the beach',
-        placeName: 'Besant Nagar Beach',
-        location: { lat: 13.0, lng: 80.27 },
-        startsAt: '2026-12-20T01:30:00.000Z',
-        maxPeople: 6,
-        notes: null,
-        beginnerFriendly: true,
-        womenOnly: false,
-      },
+    expect((await call('GET', '/feed?activity=rock%20climbing', u)).json()).toHaveLength(1);
+    const meetup = await call('POST', '/meetups', u, {
+      activity: 'volleyball',
+      title: 'Beach volleyball',
+      placeName: 'Marina Beach',
+      location: { lat: 13.05, lng: 80.28 },
+      startsAt: '2026-12-20T01:30:00.000Z',
+      maxPeople: 8,
+      notes: null,
+      beginnerFriendly: true,
+      womenOnly: false,
     });
     expect(meetup.statusCode).toBe(201);
-    const list = (
-      await t.app.inject({ method: 'GET', url: '/v1/meetups?activity=kite flying', headers: u.auth })
-    ).json();
-    expect(list).toHaveLength(1);
-    const venues = (
-      await t.app.inject({ method: 'GET', url: '/v1/venues?activity=kite flying&lat=13&lng=80.27', headers: u.auth })
-    ).json();
-    expect(venues).toEqual([]); // no suggested venues: the host types a public place
+  });
+});
+
+describe('older data is tidied once', () => {
+  it('renames what maps onto the catalog, drops the rest, and sends people with nothing left back to onboarding', async () => {
+    const mapped = await onboard(t.app);
+    const lost = await onboard(t.app);
+    const id = (u: { id: string }) => new ObjectId(u.id);
+    await t.db.users.updateOne(
+      { _id: id(mapped) },
+      {
+        $set: {
+          interests: [
+            { activity: 'swiming', skillLevel: 'beginner' },
+            { activity: 'soccer', skillLevel: 'beginner' },
+            { activity: 'kite flying', skillLevel: 'beginner' },
+          ],
+        },
+      },
+    );
+    await t.db.goals.updateOne({ userId: id(mapped), status: 'active' }, { $set: { category: 'jogging' } });
+    await t.db.users.updateOne(
+      { _id: id(lost) },
+      { $set: { interests: [{ activity: 'kite flying', skillLevel: 'beginner' }] } },
+    );
+
+    await migrateLegacyActivities(t.db);
+    const after = await t.db.users.findOne({ _id: id(mapped) });
+    expect(after!.interests.map((i) => i.activity)).toEqual(['swimming', 'football']);
+    expect((await t.db.goals.findOne({ userId: id(mapped), status: 'active' }))!.category).toBe('running');
+    const gone = await t.db.users.findOne({ _id: id(lost) });
+    expect(gone!.interests).toEqual([]);
+    expect(gone!.onboarded).toBe(false);
+    expect(await migrateLegacyActivities(t.db)).toEqual({ users: 0, goals: 0, renamed: 0 }); // nothing left to do
   });
 });

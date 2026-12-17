@@ -1,3 +1,4 @@
+import { catalogEntry } from '@shared/api';
 import type { Category, Rarity } from '@/theme';
 
 // Categories, rarity and levels from the Reviva brand book. All pure, so screens can derive them
@@ -19,6 +20,8 @@ const CATEGORY_RULES: [RegExp, Category][] = [
 /** Which of the five quest categories an activity belongs to. Sport and fitness is the default. */
 export function categoryOf(activity: string): Category {
   const a = activity.toLowerCase();
+  const listed = catalogEntry(a)?.category;
+  if (listed) return listed;
   return CATEGORY_RULES.find(([re]) => re.test(a))?.[1] ?? 'fitness';
 }
 

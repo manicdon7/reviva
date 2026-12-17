@@ -44,7 +44,7 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
 
     // Activities: contains the text, an alias, or a likely typo ("swiming"). Exact starts first.
     const needle = normaliseActivity(q) ?? q.toLowerCase();
-    const activities = [...new Set([...SUGGESTED_ACTIVITIES, ...followed])]
+    const activities = [...SUGGESTED_ACTIVITIES]
       .filter((a) => activityMatches(q, a))
       .sort(
         (a, b) =>

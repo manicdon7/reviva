@@ -62,10 +62,7 @@ export function ActivitiesEditor() {
 
   return (
     <Section title="Your activities">
-      <T
-        v="body-sm"
-        color="inkMuted"
-      >{`Follow as many as you like, up to ${MAX_INTERESTS}. Tap to add or remove, or add your own.`}</T>
+      <T v="body-sm" color="inkMuted">{`Follow as many as you like, up to ${MAX_INTERESTS}. Tap to add or remove.`}</T>
       <ActivityPicker selected={picked} onToggle={toggle} />
       {picked.map((a) => (
         <View key={a} style={styles.levelRow}>

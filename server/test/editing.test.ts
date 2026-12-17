@@ -169,7 +169,12 @@ describe('editing', () => {
   it('lets people rename or remove only quests they made', async () => {
     const u = await onboard(t.app);
     const made = (
-      await call('POST', '/user-quests', u, { title: 'Swim 5 laps', activity: 'swimming', targetCount: 3 })
+      await call('POST', '/user-quests', u, {
+        title: 'Swim 5 laps',
+        activity: 'swimming',
+        targetCount: 3,
+        ackSafety: true,
+      })
     ).json();
     const renamed = await call('PATCH', `/user-quests/${made.id}`, u, { title: 'Swim 8 laps', targetCount: 2 });
     expect(renamed.json().quest).toMatchObject({ title: 'Swim 8 laps', targetCount: 2 });

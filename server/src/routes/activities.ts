@@ -1,16 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { SUGGESTED_ACTIVITIES, type ActivityInfo } from '../../../shared/api.js';
+import { CATALOG, type ActivityInfo } from '../../../shared/api.js';
 import type { Deps } from '../deps.js';
 
-const LIMIT = 40;
-const rank = (name: string) => {
-  const i = (SUGGESTED_ACTIVITIES as readonly string[]).indexOf(name);
-  return i === -1 ? SUGGESTED_ACTIVITIES.length : i;
-};
-
 /**
- * Every activity in use, most popular first, plus the suggested ones so a new community still sees
- * a full list. Feeds the filters and pickers in the app.
+ * The activity catalog with how many people follow each, for filters and pickers. Always the full
+ * list: people choose from it, and the everyday ones stay first until real numbers say otherwise.
  */
 export async function activityRoutes(app: FastifyInstance, { db }: Deps) {
   app.get('/activities', async (): Promise<ActivityInfo[]> => {
@@ -29,14 +23,13 @@ export async function activityRoutes(app: FastifyInstance, { db }: Deps) {
         .toArray(),
       db.meetups.aggregate<{ _id: string; n: number }>([{ $group: { _id: '$activity', n: { $sum: 1 } } }]).toArray(),
     ]);
-    const counts = new Map<string, number>(SUGGESTED_ACTIVITIES.map((a) => [a, 0]));
+    const counts = new Map<string, number>();
     for (const row of [...interests, ...posts, ...meetups]) counts.set(row._id, (counts.get(row._id) ?? 0) + row.n);
-    return (
-      [...counts]
-        .map(([name, count]) => ({ name, count }))
-        // Popular first; ties keep the suggested order, then fall back to A to Z.
-        .sort((a, b) => b.count - a.count || rank(a.name) - rank(b.name) || a.name.localeCompare(b.name))
-        .slice(0, LIMIT)
-    );
+    return CATALOG.map((e, order) => ({
+      order,
+      info: { name: e.id, count: counts.get(e.id) ?? 0, category: e.category, risk: e.risk },
+    }))
+      .sort((a, b) => b.info.count - a.info.count || a.order - b.order)
+      .map((r) => r.info);
   });
 }

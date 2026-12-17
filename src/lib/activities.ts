@@ -1,4 +1,12 @@
-import { SUGGESTED_ACTIVITIES, activityLabel, normaliseActivity, type Activity, type ReactionType } from '@shared/api';
+import {
+  SUGGESTED_ACTIVITIES,
+  activityLabel,
+  catalogEntry,
+  normaliseActivity,
+  type Activity,
+  type ActivityCategory,
+  type ReactionType,
+} from '@shared/api';
 import type { IconName } from '@/components/Icon';
 
 export { SUGGESTED_ACTIVITIES, activityLabel, normaliseActivity };
@@ -62,10 +70,20 @@ const KEYWORDS: [RegExp, IconName][] = [
   [/gym|lift|weight|crossfit|strength|workout|fitness/, 'gym'],
 ];
 
+const FALLBACK: Record<ActivityCategory, IconName> = {
+  fitness: 'zap',
+  outdoor: 'compass',
+  culture: 'sparkles',
+  chill: 'meditation',
+  food: 'cooking',
+};
+
 export function activityIcon(activity: string): IconName {
   const exact = EXACT[activity];
   if (exact) return exact;
-  return KEYWORDS.find(([pattern]) => pattern.test(activity))?.[1] ?? 'target';
+  const byWord = KEYWORDS.find(([pattern]) => pattern.test(activity))?.[1];
+  if (byWord) return byWord;
+  return FALLBACK[catalogEntry(activity)?.category ?? 'fitness'];
 }
 
 export const FEELINGS = ['Personal best', 'Harder than I thought', 'Felt great', 'First time', 'Showed up anyway'];

@@ -1,6 +1,6 @@
 import { MongoServerError, ObjectId } from 'mongodb';
 import {
-  activityLabel,
+  catalogEntry,
   type QuestProgress,
   type QuestType,
   type SkillLevel,
@@ -17,46 +17,6 @@ const MAX_DIFFICULTY: Record<SkillLevel, number> = { beginner: 2, intermediate: 
 const isDuplicateKey = (e: unknown) => e instanceof MongoServerError && e.code === 11000;
 const pick = <T>(items: T[]): T | undefined => items[Math.floor(Math.random() * items.length)];
 
-/**
- * People can follow any activity, so activities without hand-written quests get two templates
- * (a daily and a weekly). Safe to call repeatedly.
- */
-export async function ensureGenericQuests(db: Collections, activities: string[], now: Date) {
-  const unique = [...new Set(activities)];
-  if (unique.length === 0) return;
-  const covered = new Set(await db.quests.distinct('activity', { authorId: null, activity: { $in: unique } }));
-  for (const name of unique.filter((a) => !covered.has(a))) {
-    const label = activityLabel(name);
-    const templates: [string, QuestType, number, number, string][] = [
-      [`Practise ${label} for 15 minutes`, 'daily', 1, 15, 'Any pace. Show up and do it.'],
-      [`Do ${label} 3 times this week`, 'weekly', 3, 40, 'Three separate sessions. Post proof after each one.'],
-    ];
-    await db.quests.bulkWrite(
-      templates.map(([title, type, targetCount, xp, description]) => ({
-        updateOne: {
-          filter: { title, authorId: null, activity: name },
-          update: {
-            $setOnInsert: {
-              _id: new ObjectId(),
-              title,
-              activity: name,
-              type,
-              difficulty: 1 as const,
-              description,
-              targetCount,
-              xp,
-              authorId: null,
-              generated: true,
-              createdAt: now,
-            },
-          },
-          upsert: true,
-        },
-      })),
-    );
-  }
-}
-
 /** This week's quests (skipped ones left out), oldest first. */
 export async function listWeek(db: Collections, userId: ObjectId, now: Date): Promise<UserQuest[]> {
   const rows = await db.userQuests
@@ -70,15 +30,26 @@ export async function listWeek(db: Collections, userId: ObjectId, now: Date): Pr
   return rows.map((r) => toUserQuest(r, r.quest));
 }
 
+const WEEKS_NO_REPEAT = 4;
+
 /**
  * Offers up to 1 daily, 1 weekly and 1 stretch library quest for the current week.
- * Daily and weekly come from the main goal first, then other interests, at a difficulty that
- * suits the person's level. Stretch comes from an activity they have not picked ("try something
- * new") and is always easy. Safe to call repeatedly and concurrently.
+ *
+ * - Daily comes from the main goal. Weekly comes from the main goal too, unless the person follows
+ *   other activities, in which case it rotates to the one they have done least lately, so a week
+ *   has variety.
+ * - Difficulty follows their skill level, and rises one step after five finished quests in that
+ *   activity.
+ * - A quest they were offered in the last four weeks is not offered again.
+ * - Stretch comes from an activity outside their interests, in a different category when possible,
+ *   and is always easy ("try something new").
+ *
+ * Safe to call repeatedly and concurrently.
  */
 export async function assignWeek(db: Collections, userId: ObjectId, now: Date): Promise<UserQuest[]> {
   const weekStart = istWeekStart(now);
-  const [user, goal, thisWeek] = await Promise.all([
+  const since = new Date(now.getTime() - WEEKS_NO_REPEAT * 7 * 24 * 60 * 60 * 1000);
+  const [user, goal, thisWeek, recent, completedByActivity] = await Promise.all([
     db.users.findOne({ _id: userId }, { projection: { interests: 1 } }),
     db.goals.findOne({ userId, status: 'active' }),
     db.userQuests
@@ -88,13 +59,33 @@ export async function assignWeek(db: Collections, userId: ObjectId, now: Date): 
         { $unwind: '$quest' },
       ])
       .toArray(),
+    db.userQuests.find({ userId, createdAt: { $gte: since } }, { projection: { questId: 1 } }).toArray(),
+    db.userQuests
+      .aggregate<{ _id: string; n: number }>([
+        { $match: { userId, status: 'completed' } },
+        { $lookup: { from: 'quests', localField: 'questId', foreignField: '_id', as: 'quest' } },
+        { $unwind: '$quest' },
+        { $group: { _id: '$quest.activity', n: { $sum: 1 } } },
+      ])
+      .toArray(),
   ]);
   if (!user) throw notFound('Your account');
 
   const level = new Map(user.interests.map((i) => [i.activity, i.skillLevel]));
+  const done = new Map(completedByActivity.map((r) => [r._id, r.n]));
   const goalActivity = goal?.category ?? null;
+  const avoid = new Set([
+    ...recent.map((r) => r.questId.toHexString()),
+    ...thisWeek.map((r) => r.questId.toHexString()),
+  ]);
   const usedQuestIds = thisWeek.map((uq) => uq.questId);
-  await ensureGenericQuests(db, [...level.keys(), ...(goalActivity ? [goalActivity] : [])], now);
+  const followed = [...level.keys()];
+  const followedCategories = new Set(followed.map((a) => catalogEntry(a)?.category));
+
+  const maxDifficulty = (activity: string) => {
+    const base = MAX_DIFFICULTY[level.get(activity) ?? 'beginner'];
+    return Math.min(3, base + ((done.get(activity) ?? 0) >= 5 ? 1 : 0));
+  };
 
   for (const type of TYPES) {
     const covered = thisWeek.some(
@@ -103,15 +94,42 @@ export async function assignWeek(db: Collections, userId: ObjectId, now: Date): 
     if (covered) continue;
 
     const candidates = await db.quests.find({ type, authorId: null, _id: { $nin: usedQuestIds } }).toArray();
-    const fits = candidates.filter((q) => {
-      if (type === 'stretch') return !level.has(q.activity) && q.activity !== goalActivity && q.difficulty === 1;
-      const skill = level.get(q.activity);
-      if (q.activity !== goalActivity && !skill) return false;
-      return q.difficulty <= MAX_DIFFICULTY[skill ?? 'beginner'];
-    });
-    const fromGoal = fits.filter((q) => q.activity === goalActivity);
-    const chosen = pick(fromGoal.length ? fromGoal : fits);
+    const fresh = (qs: QuestDoc[]) => {
+      const unseen = qs.filter((q) => !avoid.has(q._id.toHexString()));
+      return unseen.length ? unseen : qs; // never run out: repeat only when nothing new is left
+    };
+
+    let pool: QuestDoc[];
+    if (type === 'stretch') {
+      const outside = candidates.filter(
+        (q) => !level.has(q.activity) && q.activity !== goalActivity && q.difficulty === 1,
+      );
+      const newCategory = outside.filter((q) => !followedCategories.has(catalogEntry(q.activity)?.category));
+      pool = newCategory.length ? newCategory : outside;
+    } else {
+      // Which activity this quest is for: the goal, or (for weekly) the interest done least lately.
+      let target = goalActivity;
+      if (type === 'weekly' && followed.length > 1) {
+        const others = followed.filter((a) => a !== goalActivity);
+        const rotating = [...others].sort((x, y) => (done.get(x) ?? 0) - (done.get(y) ?? 0))[0];
+        const alreadyDaily = thisWeek.find((uq) => uq.quest.type === 'daily')?.quest.activity;
+        target = rotating && rotating !== alreadyDaily ? rotating : (goalActivity ?? rotating ?? null);
+      }
+      const forActivity = (name: string | null) =>
+        candidates.filter((q) => q.activity === name && q.difficulty <= maxDifficulty(q.activity));
+      pool = target ? forActivity(target) : [];
+      if (pool.length === 0)
+        pool = candidates.filter((q) => level.has(q.activity) && q.difficulty <= maxDifficulty(q.activity));
+      if (pool.length === 0 && goalActivity) pool = forActivity(goalActivity);
+    }
+
+    // Harder quests suit the top of the allowed range: prefer the hardest allowed, then random.
+    const fits = fresh(pool);
+    const top = Math.max(0, ...fits.map((q) => q.difficulty));
+    const ranked = type === 'stretch' ? fits : fits.filter((q) => q.difficulty >= Math.max(1, top - 1));
+    const chosen = pick(ranked.length ? ranked : fits);
     if (!chosen) continue;
+    avoid.add(chosen._id.toHexString());
 
     try {
       await db.userQuests.insertOne({

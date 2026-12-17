@@ -60,6 +60,8 @@ export type UserQuestDoc = {
   status: UserQuestStatus;
   progress: number;
   weekStart: string;
+  /** When the person agreed to the safety notes, for activities that need it. */
+  safetyAckedAt?: Date | null;
   startedAt: Date | null;
   completedAt: Date | null;
   createdAt: Date;

@@ -1,7 +1,14 @@
 import { ObjectId, type Document, MongoServerError } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Activity, Comment, CreatePostResponse, FeedPost, ReactionType } from '../../../shared/api.js';
+import {
+  catalogEntry,
+  type Activity,
+  type Comment,
+  type CreatePostResponse,
+  type FeedPost,
+  type ReactionType,
+} from '../../../shared/api.js';
 import type { Collections, PostDoc } from '../db.js';
 import type { Deps } from '../deps.js';
 import { badRequest, notFound } from '../lib/errors.js';
@@ -194,6 +201,9 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     if (!uq || uq.status === 'skipped') throw notFound('This quest');
     const quest = await db.quests.findOne({ _id: uq.questId });
     if (!quest) throw notFound('This quest');
+    // Proof for a risky challenge you have not accepted yet: accept it (with the safety notes) first.
+    if (uq.status === 'offered' && (catalogEntry(quest.activity)?.risk ?? 'low') !== 'low' && !uq.safetyAckedAt)
+      throw badRequest('Read the safety notes and accept this challenge first.', 'safety_ack_required');
     const media = await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next();
     if (!media) throw badRequest('Add a photo to post your proof.', 'missing_media');
 

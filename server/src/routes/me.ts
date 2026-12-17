@@ -8,7 +8,6 @@ import { toPoint } from '../lib/geo.js';
 import { toMe } from '../lib/mappers.js';
 import { activity, coords, objectIdString, parse, trimmed } from '../lib/validate.js';
 import { MAX_INTERESTS } from '../../../shared/api.js';
-import { canonicalActivities, canonicalActivity } from '../services/activities.js';
 import { assignWeek } from '../services/quests.js';
 import { checkUsername, isDuplicateKey, requireUsername, usernameTaken } from '../services/usernames.js';
 
@@ -80,8 +79,8 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
 
   app.post('/me/onboarding', async (req) => {
     const body = parse(onboardingBody, req.body);
-    const interests = unique(await canonicalActivities(db, body.interests));
-    const goalCategory = await canonicalActivity(db, body.goal.category);
+    const interests = unique(body.interests);
+    const goalCategory = body.goal.category;
     const username = requireUsername(body.username);
 
     try {
@@ -109,10 +108,7 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
   /** Replace the list of activities a person follows. New activities get quests straight away. */
   app.put('/me/interests', async (req) => {
     const { interests } = parse(interestsBody, req.body);
-    await db.users.updateOne(
-      { _id: req.userId },
-      { $set: { interests: unique(await canonicalActivities(db, interests)) } },
-    );
+    await db.users.updateOne({ _id: req.userId }, { $set: { interests: unique(interests) } });
     await assignWeek(db, req.userId, clock());
     return loadMe(req.userId);
   });
@@ -125,7 +121,7 @@ export async function meRoutes(app: FastifyInstance, { db, clock }: Deps) {
       _id: new ObjectId(),
       userId: req.userId,
       title: body.title,
-      category: await canonicalActivity(db, body.category),
+      category: body.category,
       status: 'active',
       createdAt: clock(),
     });

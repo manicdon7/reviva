@@ -6,6 +6,7 @@ import { Field, Notice } from '@/components/Field';
 import { Chip } from '@/components/Chip';
 import { CategoryChip, CategoryTile, RarityChip, XPBar, XPChip } from '@/components/Gamify';
 import { Pop } from '@/components/motion';
+import { useSafetyAck } from '@/components/SafetyAck';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { acceptQuest, deleteQuest, getUserQuest, skipQuest, updateQuest } from '@/lib/api';
@@ -23,6 +24,7 @@ export default function QuestDetail() {
   const router = useRouter();
   const { c, shadow } = useTheme();
   const [uq, setUq] = useState<UserQuest | null>(null);
+  const { ask, sheet } = useSafetyAck();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -43,9 +45,10 @@ export default function QuestDetail() {
   const remaining = q.targetCount - uq.progress;
 
   const accept = async () => {
+    if (!(await ask(uq.quest))) return;
     setBusy(true);
     try {
-      await acceptQuest(uq.id);
+      await acceptQuest(uq.id, true);
       setUq({ ...uq, status: 'active' });
     } catch (e) {
       setError(errorText(e));
@@ -226,6 +229,7 @@ export default function QuestDetail() {
         </Section>
       ) : null}
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      {sheet}
     </Screen>
   );
 }

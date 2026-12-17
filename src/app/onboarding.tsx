@@ -203,7 +203,7 @@ function Steps() {
         <Question
           title="What are you into?"
           scene={SCENES[1]!}
-          sub="Pick as many as you like, or add your own. Then tell us how often you do each."
+          sub="Pick as many as you like from the list. Then tell us how often you do each."
         >
           <ActivityPicker selected={picked} onToggle={toggle} />
           {picked.length >= MAX_INTERESTS ? (
@@ -276,7 +276,6 @@ function Steps() {
             selected={neverTried ? [neverTried.toLowerCase()] : []}
             onToggle={(a) => setNeverTried((cur) => (cur.toLowerCase() === a ? '' : activityLabel(a)))}
             exclude={picked}
-            placeholder="Or add your own"
           />
         </Question>
       )}

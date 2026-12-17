@@ -1,20 +1,29 @@
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { UserQuest } from '../../../shared/api.js';
+import { catalogEntry, type UserQuest } from '../../../shared/api.js';
 import type { Deps } from '../deps.js';
-import { conflict, forbidden, notFound } from '../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
 import { toUserQuest } from '../lib/mappers.js';
 import { istWeekStart } from '../lib/time.js';
 import { activity, oid, parse, trimmed } from '../lib/validate.js';
-import { canonicalActivity } from '../services/activities.js';
 import { assignWeek } from '../services/quests.js';
 
 const customBody = z.object({
   title: trimmed(3, 80),
   activity,
   targetCount: z.number().int().min(1).max(14),
+  ackSafety: z.boolean().optional(),
 });
+
+const acceptBody = z.object({ ackSafety: z.boolean().optional() }).optional();
+
+/** Challenges with some risk need the person to say they have read the safety notes. */
+function needsAck(activityName: string) {
+  return (catalogEntry(activityName)?.risk ?? 'low') !== 'low';
+}
+const ackRequired = () =>
+  badRequest('Read the safety notes and agree before you take this challenge.', 'safety_ack_required');
 
 export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
   async function load(userId: ObjectId, id: ObjectId): Promise<UserQuest> {
@@ -33,10 +42,16 @@ export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
 
   app.post<{ Params: { id: string } }>('/user-quests/:id/accept', async (req) => {
     const id = oid(req.params.id, 'This quest');
-    await db.userQuests.updateOne(
-      { _id: id, userId: req.userId, status: 'offered' },
-      { $set: { status: 'active', startedAt: clock() } },
-    );
+    const body = parse(acceptBody, req.body) ?? {};
+    const current = await load(req.userId, id);
+    const acked = body.ackSafety === true;
+    if (current.status === 'offered') {
+      if (needsAck(current.quest.activity) && !acked) throw ackRequired();
+      await db.userQuests.updateOne(
+        { _id: id, userId: req.userId, status: 'offered' },
+        { $set: { status: 'active', startedAt: clock(), ...(acked ? { safetyAckedAt: clock() } : {}) } },
+      );
+    }
     return load(req.userId, id);
   });
 
@@ -54,12 +69,13 @@ export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
   /** Custom quests are weekly and start active. */
   app.post('/user-quests', async (req, reply) => {
     const body = parse(customBody, req.body);
+    if (needsAck(body.activity) && body.ackSafety !== true) throw ackRequired();
     const now = clock();
     const questId = new ObjectId();
     await db.quests.insertOne({
       _id: questId,
       title: body.title,
-      activity: await canonicalActivity(db, body.activity),
+      activity: body.activity,
       type: 'weekly',
       difficulty: 1,
       description: '',
@@ -75,6 +91,7 @@ export async function questRoutes(app: FastifyInstance, { db, clock }: Deps) {
       questId,
       status: 'active',
       progress: 0,
+      safetyAckedAt: body.ackSafety === true ? now : null,
       weekStart: istWeekStart(now),
       startedAt: now,
       completedAt: null,

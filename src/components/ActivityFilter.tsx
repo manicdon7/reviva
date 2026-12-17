@@ -21,7 +21,7 @@ export function ActivityFilter({
   const popular = useActivities();
   const options = useMemo(() => {
     const mine = me?.interests.map((i) => i.activity) ?? [];
-    return [...new Set([...mine, ...(value ? [value] : []), ...popular])];
+    return [...new Set([...mine, ...(value ? [value] : []), ...popular.slice(0, 14)])];
   }, [me, popular, value]);
 
   return (

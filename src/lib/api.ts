@@ -67,13 +67,14 @@ export const savePushToken = (token: string) => request<void>('/me/push-tokens',
 
 export const getThisWeek = () => request<UserQuest[]>('/quests/week');
 export const getUserQuest = (id: string) => request<UserQuest>(`/user-quests/${id}`);
-export const acceptQuest = (id: string) => request<UserQuest>(`/user-quests/${id}/accept`, { method: 'POST' });
+export const acceptQuest = (id: string, ackSafety = false) =>
+  request<UserQuest>(`/user-quests/${id}/accept`, { method: 'POST', body: { ackSafety } });
 export const skipQuest = (id: string) => request<UserQuest[]>(`/user-quests/${id}/skip`, { method: 'POST' });
 export const updateQuest = (id: string, body: UpdateQuestRequest) =>
   request<UserQuest>(`/user-quests/${id}`, { method: 'PATCH', body });
 export const deleteQuest = (id: string) => request<void>(`/user-quests/${id}`, { method: 'DELETE' });
-export const addCustomQuest = (title: string, activity: Activity, targetCount: number) =>
-  request<UserQuest>('/user-quests', { body: { title, activity, targetCount } });
+export const addCustomQuest = (title: string, activity: Activity, targetCount: number, ackSafety = false) =>
+  request<UserQuest>('/user-quests', { body: { title, activity, targetCount, ackSafety } });
 
 // --- Media and posts --------------------------------------------------------
 
