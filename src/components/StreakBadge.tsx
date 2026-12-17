@@ -1,18 +1,21 @@
 import { StyleSheet, View } from 'react-native';
 import { radius, useTheme } from '@/theme';
 import { Icon } from './Icon';
+import { Pop } from './motion';
 import { T } from './Text';
 
-/** "7 day streak": a grey pill with a green flame. */
+/** "7 day streak": an epic-wash pill with a flame that pops in when the number changes. */
 export function StreakBadge({ days }: { days: number }) {
   const { c } = useTheme();
   return (
     <View
-      style={[styles.badge, { backgroundColor: c.surfaceSunk }]}
+      style={[styles.badge, { backgroundColor: c.epicTint }]}
       accessibilityRole="text"
       accessibilityLabel={`${days} day streak`}
     >
-      <Icon name="flame" size={16} color="accentText" />
+      <Pop trigger={days} appear={false}>
+        <Icon name="flame" size={17} color="epic" />
+      </Pop>
       <T v="label">{`${days} day streak`}</T>
     </View>
   );
@@ -24,8 +27,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 4,
-    minHeight: 28,
-    paddingHorizontal: 10,
+    minHeight: 30,
+    paddingHorizontal: 12,
     borderRadius: radius.pill,
   },
 });

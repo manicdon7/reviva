@@ -6,7 +6,7 @@ import { radius, useTheme } from '@/theme';
 import { T } from './Text';
 
 /**
- * A round photo, or initials on grey. `ring`: green means something new (a quest finished
+ * A round photo, or initials on a warm wash. `ring`: coral means something new (a quest finished
  * recently), `hairline` is the quiet border; the ring adds 4 px around the size given.
  */
 export function Avatar({
@@ -42,8 +42,8 @@ export function Avatar({
           width: outer,
           height: outer,
           borderRadius: radius.pill,
-          borderWidth: ring === 'active' ? 2 : 1,
-          borderColor: ring === 'active' ? c.brand : c.line,
+          borderWidth: ring === 'active' ? 2.5 : 1,
+          borderColor: ring === 'active' ? c.coral : c.line,
         },
       ]}
     >
