@@ -7,6 +7,7 @@ import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { MessagesButton } from '@/components/MessagesButton';
+import { FadeIn } from '@/components/motion';
 import { PostCard } from '@/components/PostCard';
 import { Header, IconButton } from '@/components/Screen';
 import { StoriesRow, type Story } from '@/components/StoriesRow';
@@ -103,6 +104,7 @@ export default function Home() {
       <View style={styles.column}>
         <Header
           title="Reviva"
+          brand
           right={
             <>
               <IconButton icon="heart" label="Activity" onPress={() => router.push('/activity')} />
@@ -139,23 +141,26 @@ export default function Home() {
               await load();
               setRefreshing(false);
             }}
-            tintColor={c.inkMuted}
+            tintColor={c.coral}
+            colors={[c.brand, c.coral, c.xpGold]}
+            progressBackgroundColor={c.surfaceRaised}
           />
         }
         ListEmptyComponent={
           posts ? (
             <EmptyState
               icon="camera"
+              scene="camera"
               title="No posts yet."
               body="Finish a quest and post proof to start the feed."
               action={<Button onPress={() => router.push('/today')}>See your quests</Button>}
             />
           ) : undefined
         }
-        renderItem={({ item }) => (
-          <View style={styles.column}>
+        renderItem={({ item, index }) => (
+          <FadeIn index={index} style={styles.column}>
             <PostCard post={item} {...actionsFor(item)} />
-          </View>
+          </FadeIn>
         )}
       />
       {sheet}
@@ -165,7 +170,7 @@ export default function Home() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingBottom: space[5] },
+  list: { paddingBottom: space[6] },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center' },
   pad: { padding: space[4] },
 });
