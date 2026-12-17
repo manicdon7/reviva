@@ -1,25 +1,43 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { space } from '@/theme';
-import { Icon, type IconName } from './Icon';
+import type { IconName } from './Icon';
+import { Illustration, type Scene } from './Illustration';
+import { FadeIn } from './motion';
 import { T } from './Text';
 
-/** Say the result, then the next step. */
+const SCENE_FOR_ICON: Partial<Record<IconName, Scene>> = {
+  camera: 'camera',
+  users: 'friends',
+  'map-pin': 'map',
+  trophy: 'trophy',
+  'message-circle': 'chat',
+  save: 'bookmark',
+  bell: 'bell',
+  heart: 'bell',
+  search: 'search',
+  compass: 'search',
+};
+
+/** A small brand scene, the result in one line, then a nudge toward the next step. */
 export function EmptyState({
   icon,
+  scene,
   title,
   body,
   action,
 }: {
   icon: IconName;
+  /** The illustration; picked from the icon when left out. */
+  scene?: Scene;
   title: string;
   body?: string;
   action?: ReactNode;
 }) {
   return (
-    <View style={styles.wrap}>
-      <Icon name={icon} size={32} color="inkMuted" />
-      <T v="title" style={styles.center}>
+    <FadeIn style={styles.wrap}>
+      <Illustration scene={scene ?? SCENE_FOR_ICON[icon] ?? 'trail'} size={150} />
+      <T v="title" style={[styles.center, styles.title]}>
         {title}
       </T>
       {body ? (
@@ -28,12 +46,13 @@ export function EmptyState({
         </T>
       ) : null}
       {action ? <View style={styles.action}>{action}</View> : null}
-    </View>
+    </FadeIn>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: space[2], paddingVertical: space[7], paddingHorizontal: space[5] },
-  action: { marginTop: space[2] },
-  center: { textAlign: 'center' },
+  wrap: { alignItems: 'center', gap: space[2], paddingVertical: space[6], paddingHorizontal: space[5] },
+  title: { marginTop: space[2] },
+  action: { marginTop: space[3] },
+  center: { textAlign: 'center', maxWidth: 320 },
 });
