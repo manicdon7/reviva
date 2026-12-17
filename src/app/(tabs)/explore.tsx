@@ -9,6 +9,7 @@ import { Avatar } from '@/components/Avatar';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice, SearchField } from '@/components/Field';
+import { PlayBadge } from '@/components/PostVideo';
 import { Header, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
 import { Loading } from '@/components/Loader';
@@ -179,10 +180,15 @@ export default function Explore() {
               accessibilityLabel={`${item.author.name}: ${item.questTitle ?? activityLabel(item.activity)}`}
             >
               <Image
-                source={mediaSource(item.mediaUrl)}
+                source={mediaSource(item.thumbUrl ?? item.mediaUrl)}
                 style={[styles.thumb, { backgroundColor: c.surfaceSunk }]}
                 contentFit="cover"
               />
+              {item.mediaKind === 'video' ? (
+                <View style={styles.playCorner}>
+                  <PlayBadge size={22} />
+                </View>
+              ) : null}
             </Pressable>
           )}
         />
@@ -192,6 +198,7 @@ export default function Explore() {
 }
 
 const styles = StyleSheet.create({
+  playCorner: { position: 'absolute', top: 6, right: 6 },
   fill: { flex: 1 },
   flex: { flex: 1 },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center' },

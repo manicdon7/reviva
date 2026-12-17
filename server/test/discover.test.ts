@@ -77,7 +77,9 @@ describe('saving posts', () => {
 
 describe('search', () => {
   it('finds people by name and activities by text, never blocked people or yourself', async () => {
-    const me = await onboard(t.app, [{ activity: 'kite flying', skillLevel: 'beginner' }], { name: 'Searcher Person' });
+    const me = await onboard(t.app, [{ activity: 'rock climbing', skillLevel: 'beginner' }], {
+      name: 'Searcher Person',
+    });
     const found = await onboard(t.app, undefined, { name: 'Kavya Iyer' });
     const blocked = await onboard(t.app, undefined, { name: 'Kavin Blocked' });
     await t.app.inject({ method: 'PUT', url: `/v1/blocks/${blocked.id}`, headers: me.auth });
@@ -87,8 +89,8 @@ describe('search', () => {
     expect(res.people.map((p: { id: string }) => p.id)).not.toContain(blocked.id);
     expect((await get(me, '/v1/search?q=searcher')).people).toEqual([]);
 
-    const acts = await get(me, '/v1/search?q=Kite');
-    expect(acts.activities).toContain('kite flying');
+    const acts = await get(me, '/v1/search?q=Climb');
+    expect(acts.activities).toContain('rock climbing');
     expect((await get(me, '/v1/search?q=swim')).activities[0]).toBe('swimming');
     expect((await get(me, '/v1/search?q=a.*')).people).toEqual([]); // regex characters are literal
   });

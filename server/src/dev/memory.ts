@@ -11,6 +11,7 @@ process.env.MONGODB_URI = mongo.getUri();
 process.env.MONGODB_DB = 'reviva-dev';
 process.env.DEV_OTP_CODE ??= '123456';
 process.env.PORT ??= '4000';
+process.env.MEDIA_STORAGE ??= 'memory'; // photos and videos kept in memory, so uploads can be tried locally
 
 const db = await connectDatabase(process.env.MONGODB_URI, process.env.MONGODB_DB);
 console.log('Seeded', JSON.stringify(await seed(db)));

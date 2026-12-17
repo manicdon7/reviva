@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Pressable, StyleSheet, Switch, TextInput, View, type TextInputProps } from 'react-native';
+import { useScrollIntoView, type InputInstance } from '@/lib/keyboard';
 import { fonts, radius, space, useTheme } from '@/theme';
 import { Icon } from './Icon';
 import { T } from './Text';
@@ -10,26 +11,47 @@ export function Field({
   hint,
   error,
   style,
+  inputRef,
+  onFocus,
+  onBlur,
   ...rest
-}: TextInputProps & { label?: string; hint?: string; error?: string | null }) {
+}: TextInputProps & {
+  label?: string;
+  hint?: string;
+  error?: string | null;
+  /** Lets a screen move focus here (for example from the previous field's "Next" key). */
+  inputRef?: RefObject<InputInstance | null>;
+}) {
   const { c } = useTheme();
   const [focused, setFocused] = useState(false);
+  const own = useRef<InputInstance>(null);
+  const ref = inputRef ?? own;
+  // The screen scrolls so this field stays above the keyboard while it has focus.
+  useScrollIntoView(ref, focused);
+  // autoFocus alone does not always raise the keyboard on Android, so focus it by hand once the screen has settled.
+  const wantsFocus = !!rest.autoFocus;
+  useEffect(() => {
+    if (!wantsFocus) return;
+    const timer = setTimeout(() => ref.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [wantsFocus, ref]);
   return (
     <View style={styles.wrap}>
       {label ? <T v="label">{label}</T> : null}
       <TextInput
+        ref={ref}
         placeholderTextColor={c.lineStrong}
         accessibilityLabel={label}
         accessibilityHint={hint}
+        {...rest}
         onFocus={(e) => {
           setFocused(true);
-          rest.onFocus?.(e);
+          onFocus?.(e);
         }}
         onBlur={(e) => {
           setFocused(false);
-          rest.onBlur?.(e);
+          onBlur?.(e);
         }}
-        {...rest}
         style={[
           styles.input,
           {

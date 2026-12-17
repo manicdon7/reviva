@@ -44,7 +44,7 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
 
     // Activities: contains the text, an alias, or a likely typo ("swiming"). Exact starts first.
     const needle = normaliseActivity(q) ?? q.toLowerCase();
-    const activities = [...new Set([...SUGGESTED_ACTIVITIES, ...followed])]
+    const activities = [...SUGGESTED_ACTIVITIES]
       .filter((a) => activityMatches(q, a))
       .sort(
         (a, b) =>
@@ -97,12 +97,12 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
     const me = req.userId;
     const blocked = await blockedIds(db, me);
     const mine = await db.posts
-      .find({ userId: me }, { projection: { mediaId: 1 } })
+      .find({ userId: me }, { projection: { mediaId: 1, thumbId: 1 } })
       .sort({ createdAt: -1 })
       .limit(200)
       .toArray();
     const postIds = mine.map((p) => p._id);
-    const media = new Map(mine.map((p) => [p._id.toHexString(), p.mediaId]));
+    const media = new Map(mine.map((p) => [p._id.toHexString(), p.thumbId ?? p.mediaId]));
     const others = { $nin: [...blocked, me] };
 
     const [respects, comments] = await Promise.all([

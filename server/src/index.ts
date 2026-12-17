@@ -2,14 +2,21 @@ import { buildApp } from './app.js';
 import { loadConfig } from './config.js';
 import { connectDatabase } from './db.js';
 import { systemClock } from './lib/time.js';
+import { seed } from './seed/seed.js';
+import { migrateLegacyActivities } from './services/activities.js';
 import { devOtp, twilioOtp, withTestNumbers } from './services/otp.js';
 import { expoPush } from './services/push.js';
 import { realtimeHub } from './services/realtime.js';
+import { purgeStaleUploads } from './services/mediaStore.js';
+import { memoryStorage, s3Storage } from './services/storage.js';
 import { tokenService } from './services/tokens.js';
 
 async function main() {
   const config = loadConfig();
   const db = await connectDatabase(config.mongoUri, config.mongoDb);
+  // Keep the quest library and activity data current on every start (both are safe to repeat).
+  const seeded = await seed(db);
+  const migrated = await migrateLegacyActivities(db);
 
   // The app logger exists only after buildApp, so services that log get it through a late-bound proxy.
   let log: import('fastify').FastifyBaseLogger | null = null;
@@ -17,6 +24,11 @@ async function main() {
     get: (_t, prop) => (log as unknown as Record<string | symbol, unknown>)[prop],
   });
 
+  const storage = config.storage
+    ? s3Storage(config.storage)
+    : process.env.MEDIA_STORAGE === 'memory'
+      ? memoryStorage()
+      : null;
   const app = await buildApp({
     config,
     db,
@@ -28,8 +40,12 @@ async function main() {
     hub: realtimeHub(),
     push: expoPush(db, lazyLog, config.expoAccessToken),
     clock: systemClock,
+    storage,
   });
   log = app.log;
+  // Unfinished uploads older than a day are removed hourly.
+  setInterval(() => void purgeStaleUploads(db, storage, new Date()).catch(() => {}), 60 * 60 * 1000).unref();
+  app.log.info({ seeded, migrated }, 'library ready');
 
   if (!config.twilio)
     app.log.warn('Twilio is not configured: sign-in codes are printed in this log (development only).');

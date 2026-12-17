@@ -14,6 +14,9 @@ import type {
   CreatePostRequest,
   CreatePostResponse,
   FeedPost,
+  MediaConfig,
+  MediaKind,
+  MediaUpload,
   Me,
   MeetupDetail,
   MeetupSummary,
@@ -31,7 +34,10 @@ import type {
   Venue,
   VerifyResponse,
 } from '@shared/api';
-import { request, setTokens } from './http';
+import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
+import { API_URL } from './config';
+import { accessToken, request, setTokens } from './http';
 
 // --- Auth -------------------------------------------------------------------
 
@@ -67,13 +73,14 @@ export const savePushToken = (token: string) => request<void>('/me/push-tokens',
 
 export const getThisWeek = () => request<UserQuest[]>('/quests/week');
 export const getUserQuest = (id: string) => request<UserQuest>(`/user-quests/${id}`);
-export const acceptQuest = (id: string) => request<UserQuest>(`/user-quests/${id}/accept`, { method: 'POST' });
+export const acceptQuest = (id: string, ackSafety = false) =>
+  request<UserQuest>(`/user-quests/${id}/accept`, { method: 'POST', body: { ackSafety } });
 export const skipQuest = (id: string) => request<UserQuest[]>(`/user-quests/${id}/skip`, { method: 'POST' });
 export const updateQuest = (id: string, body: UpdateQuestRequest) =>
   request<UserQuest>(`/user-quests/${id}`, { method: 'PATCH', body });
 export const deleteQuest = (id: string) => request<void>(`/user-quests/${id}`, { method: 'DELETE' });
-export const addCustomQuest = (title: string, activity: Activity, targetCount: number) =>
-  request<UserQuest>('/user-quests', { body: { title, activity, targetCount } });
+export const addCustomQuest = (title: string, activity: Activity, targetCount: number, ackSafety = false) =>
+  request<UserQuest>('/user-quests', { body: { title, activity, targetCount, ackSafety } });
 
 // --- Media and posts --------------------------------------------------------
 
@@ -90,6 +97,79 @@ export async function uploadPhoto(localUri: string) {
   }
   if (blob.size === 0) throw new Error('That photo is empty. Try another one.');
   return request<{ id: string }>('/media', { blob, contentType: 'image/jpeg', timeoutMs: 120_000 });
+}
+
+let mediaConfig: Promise<MediaConfig> | null = null;
+/** What the server can do (video needs object storage). Cached for the session. */
+export function getMediaConfig(): Promise<MediaConfig> {
+  mediaConfig ??= request<MediaConfig>('/media/config').catch((e) => {
+    mediaConfig = null;
+    throw e;
+  });
+  return mediaConfig;
+}
+
+/**
+ * Uploads a local file to object storage: ask the API for an address, send the bytes there, tell the API
+ * it is done (it checks the file). Large files are streamed from disk by the native side, not held in
+ * memory. A dropped connection is retried, since the address stays valid for 15 minutes.
+ */
+export async function uploadFile(
+  localUri: string,
+  kind: MediaKind,
+  contentType: string,
+  maxBytes: number,
+): Promise<{ id: string }> {
+  let size = 0;
+  try {
+    const info = await FileSystem.getInfoAsync(localUri);
+    size = info.exists ? (info.size ?? 0) : 0;
+  } catch {
+    size = 0;
+  }
+  if (Platform.OS === 'web') size = (await (await fetch(localUri)).blob()).size;
+  if (!size) throw new Error('We could not read that file. Try another one.');
+  if (size > maxBytes)
+    throw new Error(
+      kind === 'video'
+        ? `That video is too large. Keep it under ${Math.round(maxBytes / 1048576)} MB (a shorter clip helps).`
+        : 'That photo is too large. Try a smaller one.',
+    );
+
+  const target = await request<MediaUpload>('/media/uploads', { body: { kind, contentType, size } });
+  const url = target.uploadUrl.startsWith('http') ? target.uploadUrl : `${API_URL}${target.uploadUrl}`;
+  const headers = { ...target.headers, ...(target.direct ? {} : { Authorization: `Bearer ${accessToken()}` }) };
+
+  let lastStatus = 0;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      if (Platform.OS === 'web') {
+        const res = await fetch(url, { method: 'PUT', headers, body: await (await fetch(localUri)).blob() });
+        lastStatus = res.status;
+      } else {
+        const res = await FileSystem.uploadAsync(url, localUri, {
+          httpMethod: 'PUT',
+          uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
+          headers,
+        });
+        lastStatus = res.status;
+      }
+      if (lastStatus >= 200 && lastStatus < 300) break;
+      if (lastStatus < 500 && lastStatus !== 0) break; // a refusal will not change by trying again
+    } catch {
+      lastStatus = 0;
+    }
+    await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+  }
+  if (lastStatus < 200 || lastStatus >= 300) {
+    throw new Error(
+      lastStatus === 413
+        ? 'That file is too large.'
+        : 'The upload did not go through. Check your connection and try again.',
+    );
+  }
+  await request<{ id: string; kind: MediaKind }>(`/media/${target.id}/complete`, { method: 'POST' });
+  return { id: target.id };
 }
 
 export const createPost = (body: CreatePostRequest) => request<CreatePostResponse>('/posts', { body });

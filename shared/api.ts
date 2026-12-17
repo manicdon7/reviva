@@ -1,64 +1,32 @@
 // The Reviva HTTP contract, shared by the app (src/) and the API (server/).
 // Types plus a few small pure helpers; no imports, so both sides can include it freely.
 
+import { ACTIVITY_IDS, type ActivityCategory, type Risk } from './catalog';
+
+export {
+  ACTIVITY_IDS,
+  CATALOG,
+  RISK_LABEL,
+  UNIVERSAL_SAFETY,
+  catalogEntry,
+  inCatalog,
+  type ActivityCategory,
+  type CatalogEntry,
+  type Risk,
+} from './catalog';
+
 /**
- * An activity is whatever a person writes: "swimming", "rock climbing", "bharatanatyam".
- * Always stored normalised (see normaliseActivity). SUGGESTED_ACTIVITIES only seeds the pickers.
+ * An activity is one of the fixed list in catalog.ts ("swimming", "rock climbing", "classical dance").
+ * People choose from the list; they cannot add their own.
  */
 export type Activity = string;
 
-export const SUGGESTED_ACTIVITIES = [
-  // The first 14 are the everyday ones shown first.
-  'swimming',
-  'badminton',
-  'cycling',
-  'running',
-  'drawing',
-  'gym',
-  'yoga',
-  'football',
-  'cricket',
-  'basketball',
-  'hiking',
-  'dance',
-  'meditation',
-  'reading',
-  // Sport and fitness
-  'walking',
-  'tennis',
-  'table tennis',
-  'volleyball',
-  'skating',
-  'boxing',
-  'zumba',
-  'pilates',
-  'rock climbing',
-  'kayaking',
-  // Creative
-  'photography',
-  'painting',
-  'writing',
-  'journaling',
-  'singing',
-  'guitar',
-  'piano',
-  'pottery',
-  'knitting',
-  // Everyday skills and learning
-  'cooking',
-  'baking',
-  'gardening',
-  'chess',
-  'coding',
-  'public speaking',
-  'language learning',
-  'volunteering',
-  'birdwatching',
-] as const;
+/** Every activity people can choose, everyday ones first. */
+export const SUGGESTED_ACTIVITIES = ACTIVITY_IDS;
 
 /**
  * Other names people use for the same thing. Looked up after normalising, so "Soccer" and "soccer " both work.
- * The value is always one of SUGGESTED_ACTIVITIES.
+ * The value is always one of the catalog's activities.
  */
 export const ACTIVITY_ALIASES: Record<string, string> = {
   swim: 'swimming',
@@ -121,6 +89,58 @@ export const ACTIVITY_ALIASES: Record<string, string> = {
   canoeing: 'kayaking',
   box: 'boxing',
   pilate: 'pilates',
+  bharatanatyam: 'classical dance',
+  kathak: 'classical dance',
+  'classical dancing': 'classical dance',
+  kuchipudi: 'classical dance',
+  ride: 'cycling',
+  'bike trip': 'cycling trip',
+  'bicycle trip': 'cycling trip',
+  surf: 'surfing',
+  sail: 'sailing',
+  horseback: 'horse riding',
+  'horseback riding': 'horse riding',
+  row: 'rowing',
+  sup: 'paddleboarding',
+  'stand up paddle': 'paddleboarding',
+  skip: 'skipping',
+  'jump rope': 'skipping',
+  stretch: 'stretching',
+  poem: 'poetry',
+  poems: 'poetry',
+  film: 'filmmaking',
+  movies: 'movie nights',
+  movie: 'movie nights',
+  museum: 'museum visits',
+  'board game': 'board games',
+  puzzle: 'puzzles',
+  jigsaw: 'puzzles',
+  'deep breathing': 'breathing',
+  pranayama: 'breathing',
+  'phone detox': 'digital detox',
+  smoothie: 'smoothies',
+  juice: 'smoothies',
+  'street food': 'street food trail',
+  'food walk': 'street food trail',
+  coffee: 'coffee brewing',
+  stargaze: 'stargazing',
+  star: 'stargazing',
+  fish: 'fishing',
+  camp: 'camping',
+  'beach clean up': 'beach cleanup',
+  cleanup: 'beach cleanup',
+  trail: 'trail running',
+  'trail run': 'trail running',
+  sprint: 'athletics',
+  'track and field': 'athletics',
+  aerobic: 'aerobics',
+  'karate kid': 'karate',
+  martial: 'karate',
+  'martial arts': 'karate',
+  calisthenic: 'calisthenics',
+  'push ups': 'calisthenics',
+  'meal planning': 'meal prep',
+  sunrise: 'sunrise watching',
 };
 
 export const MAX_INTERESTS = 20;
@@ -245,8 +265,19 @@ export function resolveActivityAlias(input: string): string | null {
   return ACTIVITY_ALIASES[n] ?? n;
 }
 
+/**
+ * Maps anything a person or an older app version sends onto the catalog: the exact name, an alias, or
+ * a clear misspelling ("swiming" -> "swimming"). Returns null if it is not an activity we support.
+ */
+export function resolveCatalogActivity(input: string): string | null {
+  const n = resolveActivityAlias(input);
+  if (!n) return null;
+  if (ACTIVITY_IDS.includes(n)) return n;
+  return closestActivity(n, ACTIVITY_IDS, 2);
+}
+
 /** Activities in use across the app, most popular first, for filters and pickers. */
-export type ActivityInfo = { name: string; count: number };
+export type ActivityInfo = { name: string; count: number; category: ActivityCategory; risk: Risk };
 
 export type UpdateInterestsRequest = { interests: Interest[] };
 export type UpdateGoalRequest = { title: string; category: Activity };
@@ -323,7 +354,7 @@ export type PublicProfile = {
   /** Lifetime XP from finished quests. Optional: older servers leave it out. */
   xp?: number;
   completedQuests: UserQuest[];
-  posts: { id: string; mediaUrl: string; activity: Activity; createdAt: string }[];
+  posts: { id: string; mediaUrl: string; mediaKind: MediaKind; activity: Activity; createdAt: string }[];
 };
 
 // --- Quests -----------------------------------------------------------------
@@ -338,6 +369,10 @@ export type Quest = {
   targetCount: number;
   xp: number;
   custom: boolean;
+  /** How much care this challenge needs. Medium and high need the person to agree to the safety notes first. */
+  risk: Risk;
+  /** Safety notes for the activity, shown before accepting. */
+  safetyTips: string[];
 };
 
 export type UserQuestStatus = 'offered' | 'active' | 'completed' | 'skipped';
@@ -352,7 +387,8 @@ export type UserQuest = {
   quest: Quest;
 };
 
-export type CustomQuestRequest = { title: string; activity: Activity; targetCount: number };
+export type CustomQuestRequest = { title: string; activity: Activity; targetCount: number; ackSafety?: boolean };
+export type AcceptQuestRequest = { ackSafety?: boolean };
 export type UpdateQuestRequest = { title?: string; targetCount?: number };
 
 export type QuestProgress = {
@@ -363,6 +399,32 @@ export type QuestProgress = {
   longest: number;
 };
 
+// --- Media ------------------------------------------------------------------
+
+export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 30;
+
+export type MediaKind = 'image' | 'video';
+
+/** What the server can do right now. Video needs object storage to be set up. */
+export type MediaConfig = {
+  storage: boolean;
+  video: boolean;
+  maxImageBytes: number;
+  maxVideoBytes: number;
+  maxVideoSeconds: number;
+};
+
+/** Where to send a file: PUT the bytes to `uploadUrl` with `headers`. `direct` means a storage URL (no sign-in header). */
+export type MediaUpload = {
+  id: string;
+  uploadUrl: string;
+  method: 'PUT';
+  headers: Record<string, string>;
+  direct: boolean;
+};
+
 // --- Posts ------------------------------------------------------------------
 
 export type Coords = { lat: number; lng: number };
@@ -370,6 +432,8 @@ export type Coords = { lat: number; lng: number };
 export type CreatePostRequest = {
   userQuestId: string;
   mediaId: string;
+  /** For a video: a still image shown in grids and previews. */
+  thumbMediaId?: string | null;
   caption: string | null;
   feelingTag: string | null;
   visibility: Visibility;
@@ -384,6 +448,9 @@ export type FeedPost = {
   activity: Activity;
   questTitle: string | null;
   mediaUrl: string;
+  mediaKind: MediaKind;
+  /** A still for a video (grids, previews); null for photos. */
+  thumbUrl: string | null;
   caption: string | null;
   feelingTag: string | null;
   visibility: Visibility;

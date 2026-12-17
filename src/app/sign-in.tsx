@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
@@ -11,6 +11,7 @@ import { T } from '@/components/Text';
 import { sendOtp, verifyOtp } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorText, normalisePhone } from '@/lib/format';
+import { useKeyboardHeight } from '@/lib/keyboard';
 import { space } from '@/theme';
 
 // The hero: a hand-stuck row of passport stamps, the brand's promise in one picture.
@@ -30,6 +31,16 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [showLegal, setShowLegal] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
+  // With the keyboard up the picture only gets in the way, so the form moves up and the art steps aside.
+  const typing = useKeyboardHeight() > 0;
+
+  // A new code can be asked for after 30 seconds, matching the server's limit.
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const timer = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendIn]);
 
   const send = async () => {
     const normalised = normalisePhone(phone);
@@ -39,6 +50,7 @@ export default function SignIn() {
     try {
       await sendOtp(normalised);
       setSentTo(normalised);
+      setResendIn(30);
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -46,12 +58,13 @@ export default function SignIn() {
     }
   };
 
-  const verify = async () => {
-    if (!sentTo || code.length < 6) return setError('Enter the 6-digit code from the SMS.');
+  const verify = async (value = code) => {
+    if (busy) return;
+    if (!sentTo || value.length < 6) return setError('Enter the 6-digit code from the SMS.');
     setBusy(true);
     setError(null);
     try {
-      setMe(await verifyOtp(sentTo, code)); // the root layout moves on to onboarding or Today
+      setMe(await verifyOtp(sentTo, value)); // the root layout moves on to onboarding or Today
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
@@ -84,29 +97,33 @@ export default function SignIn() {
         <FadeIn>
           <Wordmark size={30} />
         </FadeIn>
-        <View
-          style={styles.art}
-          accessible
-          accessibilityLabel="Passport stamps for swimming, running, drawing, hiking and cooking"
-        >
-          {COLLAGE.map((s, i) => (
-            <Pop key={s.activity} delay={150 + i * 90} style={{ marginTop: s.lift, zIndex: s.z }}>
-              <View style={{ marginHorizontal: -8 }}>
-                <Stamp activity={s.activity} size={s.size} tilt={s.tilt} />
-              </View>
-            </Pop>
-          ))}
-        </View>
+        {typing ? null : (
+          <View
+            style={styles.art}
+            accessible
+            accessibilityLabel="Passport stamps for swimming, running, drawing, hiking and cooking"
+          >
+            {COLLAGE.map((s, i) => (
+              <Pop key={s.activity} delay={150 + i * 90} style={{ marginTop: s.lift, zIndex: s.z }}>
+                <View style={{ marginHorizontal: -8 }}>
+                  <Stamp activity={s.activity} size={s.size} tilt={s.tilt} />
+                </View>
+              </Pop>
+            ))}
+          </View>
+        )}
         <FadeIn index={2} style={styles.copy}>
-          <T v="display-serif" style={styles.hero1}>
+          <T v="display-serif" style={typing ? styles.heroTyping : styles.hero1}>
             {'Go do the '}
-            <T v="display-serif" color="accentText" style={styles.hero1}>
+            <T v="display-serif" color="accentText" style={typing ? styles.heroTyping : styles.hero1}>
               thing.
             </T>
           </T>
-          <T v="body" color="inkMuted">
-            Set a goal. Finish it. Meet the people doing the same.
-          </T>
+          {typing ? null : (
+            <T v="body" color="inkMuted">
+              Set a goal. Finish it. Meet the people doing the same.
+            </T>
+          )}
         </FadeIn>
       </View>
       {!sentTo ? (
@@ -119,6 +136,8 @@ export default function SignIn() {
             textContentType="telephoneNumber"
             value={phone}
             onChangeText={setPhone}
+            returnKeyType="send"
+            onSubmitEditing={send}
             error={error}
             hint="We send a 6-digit code by SMS. Your number is never shown to others."
           />
@@ -136,12 +155,37 @@ export default function SignIn() {
             autoComplete="one-time-code"
             textContentType="oneTimeCode"
             maxLength={6}
+            autoFocus
             value={code}
-            onChangeText={setCode}
+            onChangeText={(t) => {
+              const digits = t.replace(/\D/g, '');
+              setCode(digits);
+              if (digits.length === 6) void verify(digits); // no need to press a button
+            }}
+            returnKeyType="done"
+            onSubmitEditing={() => void verify()}
             error={error}
           />
-          <Button block onPress={verify} loading={busy}>
+          <Button block onPress={() => void verify()} loading={busy}>
             Sign in
+          </Button>
+          <Button
+            block
+            variant="secondary"
+            disabled={resendIn > 0 || busy}
+            onPress={async () => {
+              setError(null);
+              setBusy(true);
+              try {
+                await sendOtp(sentTo);
+                setResendIn(30);
+              } catch (e) {
+                setError(errorText(e));
+              }
+              setBusy(false);
+            }}
+          >
+            {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
           </Button>
           <Button
             block
@@ -157,7 +201,7 @@ export default function SignIn() {
         </View>
       )}
       <T v="caption" color="inkMuted" style={styles.legal}>
-        {'By continuing you agree to the '}
+        {'By continuing you confirm you are 16 or older and agree to the '}
         <T
           v="caption"
           color="accentText"
@@ -181,5 +225,6 @@ const styles = StyleSheet.create({
   art: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', paddingVertical: space[4] },
   copy: { gap: space[2] },
   hero1: { fontSize: 46, lineHeight: 50 },
+  heroTyping: { fontSize: 34, lineHeight: 38 },
   form: { gap: space[4] },
 });

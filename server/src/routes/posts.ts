@@ -1,13 +1,21 @@
 import { ObjectId, type Document, MongoServerError } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Activity, Comment, CreatePostResponse, FeedPost, ReactionType } from '../../../shared/api.js';
+import {
+  catalogEntry,
+  type Activity,
+  type Comment,
+  type CreatePostResponse,
+  type FeedPost,
+  type ReactionType,
+} from '../../../shared/api.js';
 import type { Collections, PostDoc } from '../db.js';
 import type { Deps } from '../deps.js';
 import { badRequest, notFound } from '../lib/errors.js';
 import { metresToKm, toPoint } from '../lib/geo.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { activity, coords, objectIdString, oid, parse, trimmed } from '../lib/validate.js';
+import { removeMedia } from '../services/mediaStore.js';
 import { logProgress, undoPostProgress } from '../services/quests.js';
 import { blockedIds } from '../services/safety.js';
 
@@ -17,6 +25,7 @@ const REACTIONS = ['respect', 'inspired', 'count_me_in'] as const;
 const createBody = z.object({
   userQuestId: objectIdString,
   mediaId: objectIdString,
+  thumbMediaId: objectIdString.nullable().optional(),
   caption: trimmed(0, 500).nullable(),
   feelingTag: trimmed(1, 30).nullable(),
   visibility: z.enum(['public', 'private']),
@@ -163,6 +172,8 @@ export async function queryFeed(
     activity: p.activity,
     questTitle: p.questTitle,
     mediaUrl: mediaUrl(p.mediaId),
+    mediaKind: p.mediaKind ?? 'image',
+    thumbUrl: p.thumbId ? mediaUrl(p.thumbId) : null,
     caption: p.caption,
     feelingTag: p.feelingTag,
     visibility: p.visibility,
@@ -178,11 +189,19 @@ export async function queryFeed(
   }));
 }
 
-export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
+export async function postRoutes(app: FastifyInstance, { db, clock, storage }: Deps) {
   async function visiblePost(me: ObjectId, id: ObjectId) {
     const [post] = await queryFeed(db, me, { postId: id, limit: 1 });
     if (!post) throw notFound('This post');
     return post;
+  }
+
+  /** A ready photo or video owned by this person, wherever it is stored. */
+  async function findOwnedMedia(id: ObjectId, owner: ObjectId): Promise<{ kind: 'image' | 'video' } | null> {
+    const item = await db.mediaItems.findOne({ _id: id, ownerId: owner, status: 'ready' });
+    if (item) return { kind: item.kind };
+    const file = await db.media.find({ _id: id, 'metadata.ownerId': owner }).next();
+    return file ? { kind: 'image' } : null;
   }
 
   app.post('/posts', async (req, reply): Promise<CreatePostResponse> => {
@@ -194,8 +213,19 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
     if (!uq || uq.status === 'skipped') throw notFound('This quest');
     const quest = await db.quests.findOne({ _id: uq.questId });
     if (!quest) throw notFound('This quest');
-    const media = await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next();
-    if (!media) throw badRequest('Add a photo to post your proof.', 'missing_media');
+    // Proof for a risky challenge you have not accepted yet: accept it (with the safety notes) first.
+    if (uq.status === 'offered' && (catalogEntry(quest.activity)?.risk ?? 'low') !== 'low' && !uq.safetyAckedAt)
+      throw badRequest('Read the safety notes and accept this challenge first.', 'safety_ack_required');
+    // The proof is a photo (in GridFS or object storage) or a video (object storage), uploaded by this person.
+    const found = await findOwnedMedia(mediaId, req.userId);
+    if (!found) throw badRequest('Add a photo or video to post your proof.', 'missing_media');
+    let thumbId: ObjectId | null = null;
+    if (body.thumbMediaId) {
+      const thumb = await findOwnedMedia(new ObjectId(body.thumbMediaId), req.userId);
+      if (!thumb || thumb.kind !== 'image') throw badRequest('That preview image is not valid.', 'missing_media');
+      thumbId = new ObjectId(body.thumbMediaId);
+    }
+    if (found.kind === 'video' && !thumbId) throw badRequest('Add a preview image for the video.', 'missing_media');
 
     const postId = new ObjectId();
     await db.posts.insertOne({
@@ -204,6 +234,8 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
       userQuestId,
       activity: quest.activity,
       mediaId,
+      mediaKind: found.kind,
+      thumbId,
       caption: body.caption || null,
       feelingTag: body.feelingTag,
       visibility: body.visibility,
@@ -240,7 +272,8 @@ export async function postRoutes(app: FastifyInstance, { db, clock }: Deps) {
       db.reactions.deleteMany({ postId: id }),
       db.comments.deleteMany({ postId: id }),
       db.saves.deleteMany({ postId: id }),
-      db.media.delete(post.mediaId).catch(() => {}), // the photo goes too, so no file is left behind
+      removeMedia(db, storage, post.mediaId), // the photo or video goes too, so no file is left behind
+      removeMedia(db, storage, post.thumbId),
     ]);
     await undoPostProgress(db, post, clock()); // quest progress and the streak go back too
     return reply.status(204).send();

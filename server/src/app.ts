@@ -17,6 +17,7 @@ import { meetupRoutes } from './routes/meetups.js';
 import { postRoutes } from './routes/posts.js';
 import { questRoutes } from './routes/quests.js';
 import { safetyRoutes } from './routes/safety.js';
+import { uploadRoutes } from './routes/uploads.js';
 import { userRoutes } from './routes/users.js';
 import { webRoutes } from './web.js';
 
@@ -113,6 +114,7 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
         await discoverRoutes(scope, deps);
         await questRoutes(scope, deps);
         await mediaRoutes(scope, deps);
+        await uploadRoutes(scope, deps);
         await postRoutes(scope, deps);
         await userRoutes(scope, deps);
         await chatRoutes(scope, deps);

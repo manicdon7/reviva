@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import { z } from 'zod';
-import { resolveActivityAlias } from '../../../shared/api.js';
+import { resolveCatalogActivity } from '../../../shared/api.js';
 import { badRequest, notFound } from './errors.js';
 
 /** Parses input against a schema; the first problem becomes a 400 with a readable message. */
@@ -25,14 +25,14 @@ export const coords = z.object({
   lng: z.number().min(-180).max(180),
 });
 
-/** Any activity a person writes, normalised ("  Rock   Climbing " becomes "rock climbing") with known aliases applied ("soccer" becomes "football"). */
+/** An activity from the catalog. Aliases and clear misspellings are mapped ("soccer" becomes "football"); anything else is rejected. */
 export const activity = z
   .string()
   .max(80)
   .transform((value, ctx) => {
-    const name = resolveActivityAlias(value);
+    const name = resolveCatalogActivity(value);
     if (!name) {
-      ctx.addIssue({ code: 'custom', message: 'Use 2 to 30 letters, numbers or spaces.' });
+      ctx.addIssue({ code: 'custom', message: 'Pick an activity from the list.' });
       return z.NEVER;
     }
     return name;

@@ -7,6 +7,7 @@ import { mediaSource } from '@/lib/http';
 import { radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { Chip } from './Chip';
+import { PostVideo } from './PostVideo';
 import { CategoryChip } from './Gamify';
 import { Icon } from './Icon';
 import { Pop, Squish } from './motion';
@@ -71,21 +72,26 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
         {on.onMore ? <ActionButton icon="more" label="More options" onPress={on.onMore} /> : null}
       </View>
 
-      <Squish
-        onPress={on.onOpen}
-        disabled={!on.onOpen}
-        accessibilityRole="imagebutton"
-        accessibilityLabel={`Proof photo: ${quest}`}
-        scaleTo={0.985}
-        style={[styles.mediaWrap, { borderColor: c.line }]}
-      >
-        <Image
-          source={mediaSource(post.mediaUrl)}
-          style={[styles.media, { backgroundColor: c.surfaceSunk }]}
-          contentFit="cover"
-          transition={250}
-        />
-        <View style={styles.badges}>
+      <View style={[styles.mediaWrap, { borderColor: c.line }]}>
+        {post.mediaKind === 'video' ? (
+          <PostVideo url={post.mediaUrl} poster={post.thumbUrl} label={quest} />
+        ) : (
+          <Squish
+            onPress={on.onOpen}
+            disabled={!on.onOpen}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Proof photo: ${quest}`}
+            scaleTo={0.985}
+          >
+            <Image
+              source={mediaSource(post.mediaUrl)}
+              style={[styles.media, { backgroundColor: c.surfaceSunk }]}
+              contentFit="cover"
+              transition={250}
+            />
+          </Squish>
+        )}
+        <View style={styles.badges} pointerEvents="none">
           <CategoryChip activity={post.activity} onPhoto />
           {post.questCompleted ? (
             <View style={[styles.badge, { backgroundColor: c.coral }]}>
@@ -96,7 +102,7 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
             </View>
           ) : null}
         </View>
-      </Squish>
+      </View>
 
       <View style={styles.actions}>
         <ActionButton

@@ -73,6 +73,7 @@ import { PhoneIcon } from 'phosphor-react-native/src/icons/Phone';
 import { PianoKeysIcon } from 'phosphor-react-native/src/icons/PianoKeys';
 import { PingPongIcon } from 'phosphor-react-native/src/icons/PingPong';
 import { PlantIcon } from 'phosphor-react-native/src/icons/Plant';
+import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 import { PlusSquareIcon } from 'phosphor-react-native/src/icons/PlusSquare';
 import { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
@@ -100,6 +101,7 @@ import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 import { TrophyIcon } from 'phosphor-react-native/src/icons/Trophy';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
 import { UsersThreeIcon } from 'phosphor-react-native/src/icons/UsersThree';
+import { VideoCameraIcon } from 'phosphor-react-native/src/icons/VideoCamera';
 import { VolleyballIcon } from 'phosphor-react-native/src/icons/Volleyball';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
@@ -225,6 +227,8 @@ const GLYPHS = {
   navigation: [NavigationArrowIcon, 'regular'],
   star: [StarIcon, 'regular'],
   rocket: [RocketLaunchIcon, 'regular'],
+  play: [PlayIcon, 'fill'],
+  video: [VideoCameraIcon, 'regular'],
 } satisfies Record<string, [ComponentType<IconProps>, IconWeight]>;
 
 export type IconName = keyof typeof GLYPHS;

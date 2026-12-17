@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionSheet, type SheetAction } from '@/components/ActionSheet';
 import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
+import { KeyboardAvoid } from '@/components/KeyboardAvoid';
 import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
 import { Header, IconButton } from '@/components/Screen';
 import { T } from '@/components/Text';
@@ -134,7 +135,7 @@ export default function Thread() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.fill, { backgroundColor: c.surface }]}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoid reservesBottomInset>
         <View>
           <Header
             title={peer?.name ?? ''}
@@ -238,7 +239,7 @@ export default function Thread() {
             {editing ? 'Save' : 'Send'}
           </Button>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
       <ActionSheet title="Your message" actions={menu} onClose={() => setMenu(null)} />
       <SafetySheet target={safety} onClose={() => setSafety(null)} onBlocked={() => router.back()} />
     </SafeAreaView>

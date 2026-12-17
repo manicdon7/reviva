@@ -6,16 +6,27 @@ import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice, SwitchRow } from '@/components/Field';
+import { PlayBadge } from '@/components/PostVideo';
+import { useSafetyAck } from '@/components/SafetyAck';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { addCustomQuest, createPost, getProfile, getThisWeek, getUserQuest } from '@/lib/api';
+import {
+  acceptQuest,
+  addCustomQuest,
+  createPost,
+  getMediaConfig,
+  getProfile,
+  getThisWeek,
+  getUserQuest,
+} from '@/lib/api';
 import { activityIcon, FEELINGS, type Activity } from '@/lib/activities';
+import { catalogEntry } from '@shared/api';
 import { useAuth } from '@/lib/auth';
 import { useCelebrate } from '@/lib/celebrate';
 import { errorText } from '@/lib/format';
 import { getCoords } from '@/lib/location';
-import { compressAndUpload, pickPhoto } from '@/lib/media';
-import type { UserQuest } from '@shared/api';
+import { compressAndUpload, pickPhoto, pickVideo, uploadVideo, type PickedVideo } from '@/lib/media';
+import { MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS, type MediaConfig, type UserQuest } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
 
 export default function NewPost() {
@@ -38,12 +49,21 @@ export default function NewPost() {
   // The quest made for "Something else", kept so a retry after a failed upload doesn't make another.
   const madeFor = useRef<{ key: string; uq: UserQuest } | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [video, setVideo] = useState<PickedVideo | null>(null);
+  const [mediaConfig, setMediaConfig] = useState<MediaConfig | null>(null);
+  const { ask, sheet } = useSafetyAck();
   const [caption, setCaption] = useState('');
   const [feeling, setFeeling] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [shareArea, setShareArea] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getMediaConfig()
+      .then(setMediaConfig)
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (uqId) {
@@ -68,6 +88,20 @@ export default function NewPost() {
       const uri = await pickPhoto(source);
       if (uri) {
         setPhoto(uri);
+        setVideo(null);
+        setError(null);
+      }
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const pickClip = async (source: 'camera' | 'library') => {
+    try {
+      const picked = await pickVideo(source, mediaConfig?.maxVideoSeconds ?? MAX_VIDEO_SECONDS);
+      if (picked) {
+        setVideo(picked);
+        setPhoto(null);
         setError(null);
       }
     } catch (e) {
@@ -76,25 +110,68 @@ export default function NewPost() {
   };
 
   const post = async () => {
-    if (!photo) return setError('Add a photo to post your proof.');
+    if (!photo && !video) return setError('Add a photo or video to post your proof.');
     const what = otherTitle.trim();
     if (other && what.length < 3) return setError('Say what you did, like "Tried a pottery class".');
     if (!me || (!other && !uq)) return;
-    setBusy(true);
     setError(null);
+    let target = other ? null : uq;
+    // A challenge with some risk: read the safety notes and agree before posting proof for it.
+    if (target && target.status === 'offered' && target.quest.risk !== 'low') {
+      if (!(await ask(target.quest))) return;
+      try {
+        target = await acceptQuest(target.id, true);
+        setUq(target);
+      } catch (e) {
+        return setError(errorText(e));
+      }
+    }
+    // "Something else" in a riskier activity asks for the same yes as a quest of your own.
+    const key = `${what}|${otherActivity}`;
+    let agreed = false;
+    if (other && madeFor.current?.key !== key) {
+      const entry = catalogEntry(otherActivity);
+      const risk = entry?.risk ?? 'low';
+      agreed =
+        risk === 'low' ||
+        (await ask({
+          id: '',
+          title: what,
+          activity: otherActivity,
+          type: 'weekly',
+          difficulty: 1,
+          description: '',
+          targetCount: 1,
+          xp: 0,
+          custom: true,
+          risk,
+          safetyTips: entry?.tips ?? [],
+        }));
+      if (!agreed) return;
+    }
+    setBusy(true);
     try {
-      let target = uq;
       if (other) {
-        const key = `${what}|${otherActivity}`;
-        if (madeFor.current?.key !== key) madeFor.current = { key, uq: await addCustomQuest(what, otherActivity, 1) };
+        if (madeFor.current?.key !== key)
+          madeFor.current = { key, uq: await addCustomQuest(what, otherActivity, 1, agreed) };
         target = madeFor.current.uq;
       }
       if (!target) return setBusy(false);
       const coords = shareArea ? await getCoords().catch(() => null) : null;
-      const mediaId = await compressAndUpload(photo);
+      let mediaId: string;
+      let thumbMediaId: string | null = null;
+      if (video) {
+        ({ mediaId, thumbMediaId } = await uploadVideo(video, {
+          maxBytes: mediaConfig?.maxVideoBytes ?? MAX_VIDEO_BYTES,
+          maxSeconds: mediaConfig?.maxVideoSeconds ?? MAX_VIDEO_SECONDS,
+        }));
+      } else {
+        mediaId = await compressAndUpload(photo!);
+      }
       const { progress } = await createPost({
         userQuestId: target.id,
         mediaId,
+        thumbMediaId,
         caption: caption.trim() || null,
         feelingTag: feeling,
         visibility,
@@ -204,10 +281,24 @@ export default function NewPost() {
             Change photo
           </Button>
         </View>
+      ) : video ? (
+        <View style={styles.previewWrap}>
+          <View style={[styles.videoCard, { backgroundColor: c.surfaceSunk }]}>
+            <PlayBadge size={64} />
+            <T v="body-sm" color="inkMuted">
+              {`Video · ${Math.max(1, Math.round(video.durationMs / 1000))} s${video.size ? ` · ${(video.size / 1048576).toFixed(0)} MB` : ''}`}
+            </T>
+          </View>
+          <Button variant="outline" size="sm" onPress={() => setVideo(null)}>
+            Change video
+          </Button>
+        </View>
       ) : (
         <View style={[styles.placeholder, { backgroundColor: c.surfaceSunk, borderColor: c.lineStrong }]}>
           <T v="body-sm" color="inkMuted">
-            A real photo from today. Cropped 4:5.
+            {mediaConfig?.video
+              ? `A real photo or a short video (up to ${mediaConfig.maxVideoSeconds} seconds) from today.`
+              : 'A real photo from today. Cropped 4:5.'}
           </T>
           <View style={styles.row}>
             <Button icon="camera" onPress={() => pick('camera')}>
@@ -217,6 +308,16 @@ export default function NewPost() {
               Choose
             </Button>
           </View>
+          {mediaConfig?.video ? (
+            <View style={styles.row}>
+              <Button variant="secondary" icon="video" onPress={() => pickClip('camera')}>
+                Record video
+              </Button>
+              <Button variant="secondary" icon="video" onPress={() => pickClip('library')}>
+                Choose video
+              </Button>
+            </View>
+          ) : null}
         </View>
       )}
 
@@ -255,12 +356,21 @@ export default function NewPost() {
       </Section>
 
       {error ? <Notice tone="danger">{error}</Notice> : null}
+      {sheet}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  videoCard: {
+    width: '100%',
+    aspectRatio: 4 / 5,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+  },
   previewWrap: { gap: space[2], alignItems: 'flex-start' },
   preview: { width: '100%', aspectRatio: 4 / 5, borderRadius: radius.md },
   placeholder: {

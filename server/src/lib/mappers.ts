@@ -1,5 +1,5 @@
 import type { ObjectId } from 'mongodb';
-import type { Goal, Me, Quest, UserQuest } from '../../../shared/api.js';
+import { catalogEntry, type Goal, type Me, type Quest, type UserQuest } from '../../../shared/api.js';
 import type { GoalDoc, QuestDoc, UserDoc, UserQuestDoc } from '../db.js';
 
 /** Media is served by the API, so URLs are relative to the API base. */
@@ -40,6 +40,8 @@ export function toQuest(q: QuestDoc): Quest {
     targetCount: q.targetCount,
     xp: q.xp,
     custom: q.authorId !== null,
+    risk: catalogEntry(q.activity)?.risk ?? 'low',
+    safetyTips: catalogEntry(q.activity)?.tips ?? [],
   };
 }
 

@@ -1,130 +1,79 @@
-import { closestActivity, resolveActivityAlias } from '@shared/api';
+import { CATALOG, activityMatches, catalogEntry } from '@shared/api';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { activityIcon, activityLabel, SUGGESTED_ACTIVITIES } from '@/lib/activities';
+import { activityIcon, activityLabel } from '@/lib/activities';
 import { useActivities } from '@/lib/useActivities';
-import { space, useTheme } from '@/theme';
-import { Button } from './Button';
+import { categoryLabel, space, type Category } from '@/theme';
 import { Chip } from './Chip';
-import { Field } from './Field';
+import { SearchField } from './Field';
 import { T } from './Text';
 
-const INVALID = 'Use 2 to 30 letters, numbers or spaces.';
+const CATEGORIES = ['fitness', 'outdoor', 'culture', 'chill', 'food'] as const satisfies readonly Category[];
 
 /**
- * Pick activities from the popular ones, or type your own. Anything goes: "rock climbing", "kite flying".
- * Other names are understood ("soccer" is Football), and a likely misspelling gets a "Did you mean…?"
- * before it is added. `onToggle` receives the final name. In single mode the parent keeps just one.
+ * Pick from Reviva's fixed list of activities. Search finds names, other names ("soccer" is Football)
+ * and small spelling slips ("swiming"); the category chips narrow the list. There is no way to add
+ * an activity that is not on the list: every one has real quests and safety notes behind it.
  */
 export function ActivityPicker({
   selected,
   onToggle,
   exclude = [],
-  limit = 16,
-  placeholder = 'Add your own, like rock climbing',
+  limit = 24,
 }: {
   selected: string[];
   onToggle: (activity: string) => void;
   /** Activities to hide, such as ones already chosen elsewhere. */
   exclude?: string[];
-  /** How many popular activities to show before "Show all activities". */
+  /** How many to show before "Show all". */
   limit?: number;
-  placeholder?: string;
 }) {
-  const { c } = useTheme();
   const popular = useActivities();
-  // Activities typed in this session, plus any already selected that are not in the lists.
-  const [own, setOwn] = useState<string[]>(() =>
-    selected.filter((a) => !(SUGGESTED_ACTIVITIES as readonly string[]).includes(a)),
-  );
-  const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<Category | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [didYouMean, setDidYouMean] = useState<{ typed: string; suggestion: string } | null>(null);
 
-  const everything = useMemo(() => [...new Set([...own, ...popular, ...SUGGESTED_ACTIVITIES])], [own, popular]);
-  const options = useMemo(() => {
+  const matches = useMemo(() => {
     const hidden = new Set(exclude);
-    const shown = expanded ? everything : [...new Set([...own, ...popular.slice(0, limit)])];
-    return shown.filter((a) => !hidden.has(a));
-  }, [own, popular, everything, expanded, limit, exclude]);
-  const hiddenCount = everything.filter((a) => !exclude.includes(a)).length - options.length;
+    const q = query.trim();
+    const list = popular.filter(
+      (a) => !hidden.has(a) && (!category || catalogEntry(a)?.category === category) && (!q || activityMatches(q, a)),
+    );
+    // Picks stay at the front so they are never lost in a long list.
+    return [...list.filter((a) => selected.includes(a)), ...list.filter((a) => !selected.includes(a))];
+  }, [popular, exclude, query, category, selected]);
 
-  const choose = (name: string) => {
-    setDidYouMean(null);
-    setError(null);
-    setDraft('');
-    if (exclude.includes(name)) return;
-    if (!everything.includes(name)) setOwn((prev) => [...prev, name]);
-    if (!selected.includes(name)) onToggle(name);
-  };
-
-  const add = () => {
-    if (!draft.trim()) return;
-    const name = resolveActivityAlias(draft);
-    if (!name) return setError(INVALID);
-    setError(null);
-    if (everything.includes(name)) return choose(name);
-    const suggestion = closestActivity(name, everything);
-    if (suggestion) return setDidYouMean({ typed: name, suggestion });
-    choose(name);
-  };
+  const searching = query.trim().length > 0 || !!category;
+  const shown = expanded || searching ? matches : matches.slice(0, limit);
+  const hiddenCount = matches.length - shown.length;
 
   return (
     <View style={styles.wrap}>
+      <SearchField value={query} onChangeText={setQuery} placeholder={`Search ${CATALOG.length} activities`} />
       <View style={styles.chips}>
-        {options.map((a) => (
+        <Chip selected={!category} onPress={() => setCategory(null)}>
+          All
+        </Chip>
+        {CATEGORIES.map((cat) => (
+          <Chip key={cat} selected={category === cat} onPress={() => setCategory(category === cat ? null : cat)}>
+            {categoryLabel[cat]}
+          </Chip>
+        ))}
+      </View>
+      <View style={styles.chips}>
+        {shown.map((a) => (
           <Chip key={a} icon={activityIcon(a)} selected={selected.includes(a)} onPress={() => onToggle(a)}>
             {activityLabel(a)}
           </Chip>
         ))}
-        {hiddenCount > 0 || expanded ? (
-          <Chip onPress={() => setExpanded(!expanded)} icon={expanded ? undefined : 'plus'}>
-            {expanded ? 'Show fewer' : 'Show all activities'}
-          </Chip>
+        {hiddenCount > 0 ? (
+          <Chip onPress={() => setExpanded(true)} icon="plus">{`Show all (${hiddenCount} more)`}</Chip>
         ) : null}
       </View>
-
-      <View style={styles.add}>
-        <View style={styles.input}>
-          <Field
-            placeholder={placeholder}
-            value={draft}
-            onChangeText={(t) => {
-              setDraft(t);
-              setError(null);
-              setDidYouMean(null);
-            }}
-            onSubmitEditing={add}
-            returnKeyType="done"
-            maxLength={30}
-            error={error}
-            accessibilityLabel="Add an activity"
-          />
-        </View>
-        <Button
-          variant="secondary"
-          icon="plus"
-          onPress={add}
-          disabled={!draft.trim()}
-          accessibilityLabel="Add activity"
-        >
-          Add
-        </Button>
-      </View>
-
-      {didYouMean ? (
-        <View style={[styles.prompt, { backgroundColor: c.brandTint }]} accessibilityLiveRegion="polite">
-          <T v="body-sm">{`Did you mean ${activityLabel(didYouMean.suggestion)}? You typed "${didYouMean.typed}".`}</T>
-          <View style={styles.promptButtons}>
-            <Button size="sm" onPress={() => choose(didYouMean.suggestion)}>
-              {`Yes, ${activityLabel(didYouMean.suggestion)}`}
-            </Button>
-            <Button size="sm" variant="outline" onPress={() => choose(didYouMean.typed)}>
-              {`No, keep "${didYouMean.typed}"`}
-            </Button>
-          </View>
-        </View>
+      {shown.length === 0 ? (
+        <T v="body-sm" color="inkMuted">
+          No activity matches that. Reviva has a fixed list: try a shorter word, or clear the filters.
+        </T>
       ) : null}
     </View>
   );
@@ -133,8 +82,4 @@ export function ActivityPicker({
 const styles = StyleSheet.create({
   wrap: { gap: space[3] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  add: { flexDirection: 'row', alignItems: 'flex-start', gap: space[2] },
-  input: { flex: 1 },
-  prompt: { gap: space[2], padding: space[3], borderRadius: 10 },
-  promptButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });

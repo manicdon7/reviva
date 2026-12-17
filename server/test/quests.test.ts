@@ -34,7 +34,7 @@ describe('quest engine', () => {
     expect(qs.map((q) => q.quest.type)).toEqual(['daily', 'weekly', 'stretch']);
     const [daily, weekly, stretch] = qs;
     expect(daily!.quest.activity).toBe('swimming'); // the main goal comes first
-    expect(weekly!.quest.activity).toBe('swimming');
+    expect(['swimming', 'running']).toContain(weekly!.quest.activity); // weekly may rotate to another interest
     expect(daily!.quest.difficulty).toBeLessThanOrEqual(2); // beginner: never hard
     expect(['swimming', 'running']).not.toContain(stretch!.quest.activity); // something new
     expect(stretch!.quest.difficulty).toBe(1);
@@ -74,7 +74,7 @@ describe('progress and streaks', () => {
       method: 'POST',
       url: '/v1/user-quests',
       headers: u.auth,
-      payload: { title: 'Swim 2 times', activity: 'swimming', targetCount: 2 },
+      payload: { title: 'Swim 2 times', activity: 'swimming', targetCount: 2, ackSafety: true },
     });
     expect(custom.statusCode).toBe(201);
     const id = custom.json().id;

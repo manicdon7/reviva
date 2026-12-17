@@ -46,6 +46,15 @@ is missing, add it to the design system first (tokens or a shared component), th
 - **Contrast.** If you change any colour, run `npm run check:contrast` (WCAG AA in both themes; CI runs
   it too).
 
+### Keyboard and forms
+
+- Every screen is a `Screen`, which keeps the keyboard off whatever is being typed into (Android does not
+  resize the window for the keyboard, so `Screen`, `Sheet` and the chat thread use `KeyboardAvoid`). Never
+  wrap a screen in a bare `KeyboardAvoidingView`.
+- Use `Field` for every text box. It scrolls itself into view above the keyboard, and takes `inputRef`,
+  `returnKeyType` and `onSubmitEditing` so the keyboard's Next and Send keys move focus or submit.
+- Read the keyboard with `useKeyboardHeight()` (`src/lib/keyboard.tsx`) if a layout needs to react to it.
+
 ### Light and dark
 
 - `ThemeProvider` (`src/theme/index.tsx`) follows the system setting unless the person picks Light or
