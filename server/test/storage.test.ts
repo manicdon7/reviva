@@ -237,3 +237,66 @@ describe('Blomp (S3) storage driver', () => {
     expect(url.toString()).not.toContain('secret');
   });
 });
+
+describe('S3 driver against a local S3-like server', () => {
+  it('uploads a stream, reports size, reads a range, and deletes', async () => {
+    const { createServer } = await import('node:http');
+    const { Readable } = await import('node:stream');
+    const store = new Map<string, { body: Buffer; type: string }>();
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c: Buffer) => chunks.push(c));
+      req.on('end', () => {
+        const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
+        const auth = req.headers.authorization ?? '';
+        if (!auth.startsWith('AWS4-HMAC-SHA256')) return void res.writeHead(403).end();
+        if (req.method === 'PUT') {
+          store.set(path, { body: Buffer.concat(chunks), type: String(req.headers['content-type']) });
+          return void res.writeHead(200).end();
+        }
+        const obj = store.get(path);
+        if (req.method === 'DELETE') {
+          store.delete(path);
+          return void res.writeHead(204).end();
+        }
+        if (!obj) return void res.writeHead(404).end();
+        if (req.method === 'HEAD') return void res.writeHead(200, { 'content-length': String(obj.body.length) }).end();
+        const m = /bytes=(\d+)-(\d+)/.exec(String(req.headers.range ?? ''));
+        if (m) {
+          const slice = obj.body.subarray(Number(m[1]), Number(m[2]) + 1);
+          return void res
+            .writeHead(206, { 'content-type': obj.type, 'content-range': `bytes ${m[1]}-${m[2]}/${obj.body.length}` })
+            .end(slice);
+        }
+        res.writeHead(200, { 'content-type': obj.type }).end(obj.body);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const port = (server.address() as { port: number }).port;
+    const storage = s3Storage({
+      endpoint: `http://127.0.0.1:${port}`,
+      region: 'us-east-1',
+      bucket: 'bucket.with.dots@example.com',
+      accessKey: 'AK',
+      secretKey: 'SK',
+      mode: 'proxy',
+    });
+    try {
+      const bytes = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(5000, 9)]);
+      await storage.put('u/1/a.mp4', Readable.from(bytes), bytes.length, 'video/mp4');
+      expect(store.get('/bucket.with.dots%40example.com/u/1/a.mp4'.replace('%40', '@'))?.type).toBe('video/mp4');
+      expect(await storage.head('u/1/a.mp4')).toEqual({ size: bytes.length });
+      expect(await storage.head('u/1/none.mp4')).toBeNull();
+      const part = await storage.get('u/1/a.mp4', 'bytes=4-11');
+      expect(part.status).toBe(206);
+      const got: Buffer[] = [];
+      for await (const c of part.body!) got.push(Buffer.from(c as Buffer));
+      expect(Buffer.concat(got).toString('ascii')).toBe('ftypisom');
+      expect((await storage.get('u/1/none.mp4')).status).toBe(404);
+      await storage.delete('u/1/a.mp4');
+      expect(await storage.head('u/1/a.mp4')).toBeNull();
+    } finally {
+      server.close();
+    }
+  });
+});

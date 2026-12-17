@@ -11,6 +11,7 @@ import { fonts, radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { EmptyState } from './EmptyState';
 import { Notice } from './Field';
+import { PlayBadge } from './PostVideo';
 import { CategoryTile, LevelCard } from './Gamify';
 import { Icon } from './Icon';
 import { Loading } from './Loader';
@@ -75,7 +76,10 @@ export function ProfileView({
   const streak = liveStreak(p.streak).days;
   // Older servers send no lifetime total; the recent finished quests are the next best count.
   const xp = p.xp ?? p.completedQuests.reduce((n, uq) => n + uq.quest.xp, 0);
-  const grid = tab === 'posts' ? p.posts.map((x) => ({ id: x.id, mediaUrl: x.mediaUrl })) : (saved ?? []);
+  const grid =
+    tab === 'posts'
+      ? p.posts.map((x) => ({ id: x.id, mediaUrl: x.mediaUrl, mediaKind: x.mediaKind }))
+      : (saved ?? []).map((x) => ({ id: x.id, mediaUrl: x.thumbUrl ?? x.mediaUrl, mediaKind: x.mediaKind }));
 
   return (
     <View style={styles.wrap}>
@@ -188,6 +192,11 @@ export function ProfileView({
                   contentFit="cover"
                   transition={200}
                 />
+                {post.mediaKind === 'video' ? (
+                  <View style={styles.playCorner}>
+                    <PlayBadge size={22} />
+                  </View>
+                ) : null}
               </Squish>
             </FadeIn>
           ))}
@@ -246,6 +255,7 @@ function TabButton({
 }
 
 const styles = StyleSheet.create({
+  playCorner: { position: 'absolute', top: 6, right: 6 },
   wrap: { gap: space[3] },
   pad: { padding: space[4] },
   cover: {

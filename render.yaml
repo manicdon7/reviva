@@ -21,6 +21,14 @@ services:
         sync: false
       - key: TWILIO_AUTH_TOKEN
         sync: false
+      - key: BLOMP_BUCKET
+        sync: false
+      - key: BLOMP_ACCESS_KEY
+        sync: false
+      - key: BLOMP_SECRET_KEY
+        sync: false
+      - key: BLOMP_UPLOAD_MODE
+        value: direct
       - key: TEST_PHONES
         sync: false
       - key: TEST_OTP_CODE

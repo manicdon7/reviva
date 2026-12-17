@@ -2,7 +2,7 @@
   "expo": {
     "name": "Reviva",
     "slug": "reviva",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
         "NSCameraUsageDescription": "Reviva uses the camera so you can post proof of a finished quest.",
         "NSPhotoLibraryUsageDescription": "Reviva uses your photos so you can post proof of a finished quest."
       },
-      "buildNumber": "6"
+      "buildNumber": "7"
     },
     "android": {
       "adaptiveIcon": {
@@ -25,7 +25,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.reviva.mobile",
-      "versionCode": 6
+      "versionCode": 7
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -53,7 +53,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Reviva uses your photos so you can post proof of a finished quest.",
-          "cameraPermission": "Reviva uses the camera so you can post proof of a finished quest."
+          "cameraPermission": "Reviva uses the camera so you can post proof of a finished quest.",
+          "microphonePermission": "Reviva uses the microphone so you can record a video as proof."
         }
       ],
       "expo-notifications",

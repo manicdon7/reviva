@@ -15,5 +15,5 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "test", "../shared", "*.config.ts"]
+  "include": ["src", "test", "scripts", "../shared", "*.config.ts"]
 }

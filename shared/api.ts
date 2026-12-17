@@ -1,9 +1,19 @@
 // The Reviva HTTP contract, shared by the app (src/) and the API (server/).
 // Types plus a few small pure helpers; no imports, so both sides can include it freely.
 
-import { ACTIVITY_IDS, type ActivityCategory, type Risk } from './catalog.js';
+import { ACTIVITY_IDS, type ActivityCategory, type Risk } from './catalog';
 
-export * from './catalog.js';
+export {
+  ACTIVITY_IDS,
+  CATALOG,
+  RISK_LABEL,
+  UNIVERSAL_SAFETY,
+  catalogEntry,
+  inCatalog,
+  type ActivityCategory,
+  type CatalogEntry,
+  type Risk,
+} from './catalog';
 
 /**
  * An activity is one of the fixed list in catalog.ts ("swimming", "rock climbing", "classical dance").
@@ -392,8 +402,8 @@ export type QuestProgress = {
 // --- Media ------------------------------------------------------------------
 
 export const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
-export const MAX_VIDEO_BYTES = 80 * 1024 * 1024;
-export const MAX_VIDEO_SECONDS = 60;
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_SECONDS = 30;
 
 export type MediaKind = 'image' | 'video';
 

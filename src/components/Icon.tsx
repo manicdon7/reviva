@@ -56,6 +56,8 @@ const GLYPHS = {
   walking: 'walk',
   paddling: 'kayaking',
   trash: 'delete-outline',
+  play: 'play',
+  video: 'video-outline',
   edit: 'pencil-outline',
   undo: 'undo-variant',
   at: 'at',

@@ -59,7 +59,9 @@ export async function meRoutes(app: FastifyInstance, { db, clock, storage }: Dep
     if (body.bio !== undefined) set.bio = body.bio || null;
     if (body.avatarMediaId) {
       const mediaId = new ObjectId(body.avatarMediaId);
-      const file = await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next();
+      const file =
+        (await db.mediaItems.findOne({ _id: mediaId, ownerId: req.userId, status: 'ready', kind: 'image' })) ??
+        (await db.media.find({ _id: mediaId, 'metadata.ownerId': req.userId }).next());
       if (!file) throw badRequest('Upload the photo first.');
       set.avatarMediaId = mediaId;
     }
