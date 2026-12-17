@@ -22,8 +22,26 @@ Your feed is made of real things real people did today.
 skill we always wanted, or a version of ourselves that went quiet. Reviva is for bringing those back, one
 small quest at a time.
 
-The logo says the same thing. The rising sun is a new day and a fresh start. The perforated stamp is the
-proof: every finished quest becomes one, stuck into your passport by hand.
+## The logo
+
+<p align="center">
+  <img src="assets/brand/logo.svg" alt="The Reviva app icon" width="120" />
+</p>
+
+The logo is a postage stamp with a sun rising over the horizon, on a lilac square.
+
+- **The rising sun** is a new day: the moment you start again. It is drawn halfway up, because a quest
+  is something you are in the middle of.
+- **The horizon** is the line between "someday" and "today". The sun is already above it.
+- **The perforated stamp** is the proof. In Reviva every finished quest becomes a stamp in your passport,
+  so the logo is the first one.
+- **The tilt** (6 degrees) makes it look stuck on by hand, the way a real stamp is. It is a little
+  imperfect on purpose, because side quests are personal, not polished.
+- **The colours** come from the sky at golden hour: Lilac Dusk behind it, a Sun-coloured sunrise, a Paper
+  stamp and a Plum Ink horizon. They are soft pastels, so the app feels calm rather than competitive.
+
+When the app is loading, the logo comes to life: the stamp lands, the sun rises, and the rays light up
+one by one.
 
 ## Design system
 
