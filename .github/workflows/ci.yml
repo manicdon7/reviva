@@ -33,6 +33,9 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
+      # npm skips rolldown's native binding when the lockfile was made on another platform (npm/cli#4828),
+      # and the test runner needs it. Install the one for this runner, at the version rolldown expects.
+      - run: npm i --no-save --no-package-lock "@rolldown/binding-linux-x64-gnu@$(node -p "require('rolldown/package.json').version")"
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
