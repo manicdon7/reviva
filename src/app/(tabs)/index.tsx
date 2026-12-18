@@ -15,6 +15,7 @@ import { StoriesRow, type Story } from '@/components/StoriesRow';
 import { usePostActions } from '@/components/usePostActions';
 import { Loading } from '@/components/Loader';
 import { getFeed, getThisWeek } from '@/lib/api';
+import { useUnread } from '@/lib/unread';
 import { useAuth } from '@/lib/auth';
 import { errorText } from '@/lib/format';
 import { space, useTheme } from '@/theme';
@@ -24,6 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export default function Home() {
   const { c } = useTheme();
   const { me } = useAuth();
+  const { notifications } = useUnread();
   const router = useRouter();
   const [posts, setPosts] = useState<FeedPost[] | null>(null);
   const [week, setWeek] = useState<UserQuest[] | null>(null);
@@ -112,7 +114,12 @@ export default function Home() {
           brand
           right={
             <>
-              <IconButton icon="bell" label="Activity" onPress={() => router.push('/activity')} />
+              <IconButton
+                icon={notifications > 0 ? 'bell-filled' : 'bell'}
+                label={notifications > 0 ? `Notifications, ${notifications} unread` : 'Notifications'}
+                badge={notifications > 0}
+                onPress={() => router.push('/activity')}
+              />
               <MessagesButton />
             </>
           }

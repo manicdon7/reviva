@@ -14,12 +14,44 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** Android groups notifications into channels people can mute one by one in system settings. */
+const CHANNELS: { id: string; name: string; description: string; importance: AndroidImportance }[] = [
+  { id: 'messages', name: 'Messages', description: 'Chats and groups', importance: AndroidImportance.HIGH },
+  { id: 'calls', name: 'Calls', description: 'Incoming and missed calls', importance: AndroidImportance.MAX },
+  {
+    id: 'social',
+    name: 'Activity',
+    description: 'Follows, Respect, comments and mentions',
+    importance: AndroidImportance.DEFAULT,
+  },
+  {
+    id: 'quests',
+    name: 'Quests',
+    description: 'New weekly quests and streak reminders',
+    importance: AndroidImportance.DEFAULT,
+  },
+  {
+    id: 'friends',
+    name: 'Friends',
+    description: 'Challenges and what your friends finish',
+    importance: AndroidImportance.DEFAULT,
+  },
+];
+
 async function ensurePermission() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Reminders',
       importance: AndroidImportance.DEFAULT,
     });
+    for (const ch of CHANNELS)
+      await Notifications.setNotificationChannelAsync(ch.id, {
+        name: ch.name,
+        description: ch.description,
+        importance: ch.importance,
+        vibrationPattern: ch.id === 'calls' ? [0, 600, 400, 600] : undefined,
+        enableVibrate: true,
+      });
   }
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -28,14 +60,16 @@ async function ensurePermission() {
 }
 
 /**
- * Registers this device for push (meetup alerts, replies) and schedules the daily quest reminder.
+ * Registers this device for push (messages, calls, new quests, activity, meetup alerts) and sets up the channels.
  * Push tokens need a real device and an EAS project id; without them only local reminders work.
  */
 export async function setUpNotifications() {
   if (Platform.OS === 'web') return;
   if (!(await ensurePermission())) return;
 
-  await scheduleDailyReminder();
+  // New-quest and streak reminders now come from the server (so they match each person's week and settings);
+  // drop the fixed daily one older versions scheduled on the device.
+  await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => {});
 
   const projectId = Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
   if (!Device.isDevice || !projectId) return;
@@ -58,15 +92,6 @@ export function onNotificationTap(open: (url: string) => void) {
 }
 
 const DAILY_ID = 'daily-quest-reminder';
-
-async function scheduleDailyReminder() {
-  await Notifications.cancelScheduledNotificationAsync(DAILY_ID).catch(() => {});
-  await Notifications.scheduleNotificationAsync({
-    identifier: DAILY_ID,
-    content: { title: 'Your quests for today', body: 'One quest is enough to keep your streak going.' },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 7, minute: 0 },
-  });
-}
 
 /** Local reminder 1 hour before a meetup the person joined. */
 export async function scheduleMeetupReminder(meetupId: string, title: string, place: string, startsAt: Date) {

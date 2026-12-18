@@ -53,7 +53,6 @@ import { LockSimpleIcon } from 'phosphor-react-native/src/icons/LockSimple';
 import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingGlass';
 import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
 import { MedalIcon } from 'phosphor-react-native/src/icons/Medal';
-import { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
 import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { MusicNotesIcon } from 'phosphor-react-native/src/icons/MusicNotes';
 import { NavigationArrowIcon } from 'phosphor-react-native/src/icons/NavigationArrow';
@@ -97,6 +96,23 @@ import { SunHorizonIcon } from 'phosphor-react-native/src/icons/SunHorizon';
 import { TargetIcon } from 'phosphor-react-native/src/icons/Target';
 import { TennisBallIcon } from 'phosphor-react-native/src/icons/TennisBall';
 import { TranslateIcon } from 'phosphor-react-native/src/icons/Translate';
+import { UserPlusIcon } from 'phosphor-react-native/src/icons/UserPlus';
+import { UserCheckIcon } from 'phosphor-react-native/src/icons/UserCheck';
+import { PhoneCallIcon } from 'phosphor-react-native/src/icons/PhoneCall';
+import { PhoneDisconnectIcon } from 'phosphor-react-native/src/icons/PhoneDisconnect';
+import { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
+import { MicrophoneSlashIcon } from 'phosphor-react-native/src/icons/MicrophoneSlash';
+import { VideoCameraSlashIcon } from 'phosphor-react-native/src/icons/VideoCameraSlash';
+import { CameraRotateIcon } from 'phosphor-react-native/src/icons/CameraRotate';
+import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { HashIcon } from 'phosphor-react-native/src/icons/Hash';
+import { ListChecksIcon } from 'phosphor-react-native/src/icons/ListChecks';
+import { ArrowBendUpLeftIcon } from 'phosphor-react-native/src/icons/ArrowBendUpLeft';
+import { BellSlashIcon } from 'phosphor-react-native/src/icons/BellSlash';
+import { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
+import { ChecksIcon } from 'phosphor-react-native/src/icons/Checks';
+import { TagIcon } from 'phosphor-react-native/src/icons/Tag';
+import { ConfettiIcon } from 'phosphor-react-native/src/icons/Confetti';
 import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 import { TrophyIcon } from 'phosphor-react-native/src/icons/Trophy';
 import { UserIcon } from 'phosphor-react-native/src/icons/User';
@@ -229,6 +245,23 @@ const GLYPHS = {
   rocket: [RocketLaunchIcon, 'regular'],
   play: [PlayIcon, 'fill'],
   video: [VideoCameraIcon, 'regular'],
+  'user-plus': [UserPlusIcon, 'regular'],
+  'user-check': [UserCheckIcon, 'regular'],
+  'phone-call': [PhoneCallIcon, 'regular'],
+  'phone-hangup': [PhoneDisconnectIcon, 'fill'],
+  mic: [MicrophoneIcon, 'regular'],
+  'mic-off': [MicrophoneSlashIcon, 'regular'],
+  'video-off': [VideoCameraSlashIcon, 'regular'],
+  'camera-flip': [CameraRotateIcon, 'regular'],
+  speaker: [SpeakerHighIcon, 'regular'],
+  hash: [HashIcon, 'regular'],
+  bucket: [ListChecksIcon, 'regular'],
+  reply: [ArrowBendUpLeftIcon, 'regular'],
+  'bell-off': [BellSlashIcon, 'regular'],
+  copy: [CopyIcon, 'regular'],
+  seen: [ChecksIcon, 'regular'],
+  tag: [TagIcon, 'regular'],
+  confetti: [ConfettiIcon, 'regular'],
 } satisfies Record<string, [ComponentType<IconProps>, IconWeight]>;
 
 export type IconName = keyof typeof GLYPHS;

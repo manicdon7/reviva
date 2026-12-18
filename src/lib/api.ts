@@ -3,6 +3,21 @@ import type {
   Activity,
   ActivityInfo,
   ActivityItem,
+  AppNotification,
+  BucketItem,
+  BucketList,
+  BucketVisibility,
+  CallInfo,
+  CallMode,
+  CreateBucketItem,
+  CreateCommentRequest,
+  ConversationDetail,
+  IceServer,
+  NotificationList,
+  NotificationSettings,
+  PersonCard,
+  TagInfo,
+  UpdateBucketItem,
   SearchResult,
   UpdateGoalRequest,
   UpdateInterestsRequest,
@@ -173,9 +188,21 @@ export async function uploadFile(
 }
 
 export const createPost = (body: CreatePostRequest) => request<CreatePostResponse>('/posts', { body });
-export const getFeed = (opts: { activity?: Activity | null; nearby?: boolean; before?: string | null }) =>
+export const getFeed = (opts: {
+  activity?: Activity | null;
+  nearby?: boolean;
+  before?: string | null;
+  scope?: 'following' | 'all';
+  tag?: string | null;
+}) =>
   request<FeedPost[]>('/feed', {
-    query: { activity: opts.activity, nearby: opts.nearby ? 'true' : undefined, before: opts.before },
+    query: {
+      activity: opts.activity,
+      nearby: opts.nearby ? 'true' : undefined,
+      before: opts.before,
+      scope: opts.scope === 'following' ? 'following' : undefined,
+      tag: opts.tag,
+    },
   });
 export const getPost = (id: string) => request<FeedPost>(`/posts/${id}`);
 export const setSaved = (postId: string, on: boolean) =>
@@ -188,12 +215,17 @@ export const editPost = (id: string, body: UpdatePostRequest) =>
   request<FeedPost>(`/posts/${id}`, { method: 'PATCH', body });
 export const setReaction = (postId: string, type: ReactionType, on: boolean) =>
   request<void>(`/posts/${postId}/reactions/${type}`, { method: on ? 'PUT' : 'DELETE' });
-export const getComments = (postId: string) => request<Comment[]>(`/posts/${postId}/comments`);
-export const addComment = (postId: string, body: string) =>
-  request<void>(`/posts/${postId}/comments`, { body: { body } });
+export const getComments = (postId: string, opts: { parent?: string; sort?: 'top' | 'new' | 'old' } = {}) =>
+  request<Comment[]>(`/posts/${postId}/comments`, { query: { parent: opts.parent, sort: opts.sort } });
+export const addComment = (postId: string, body: string, parentId?: string | null) =>
+  request<Comment>(`/posts/${postId}/comments`, {
+    body: { body, parentId: parentId ?? null } satisfies CreateCommentRequest,
+  });
+export const setCommentLike = (id: string, on: boolean) =>
+  request<void>(`/comments/${id}/like`, { method: on ? 'PUT' : 'DELETE' });
 
 export const editComment = (id: string, body: string) =>
-  request<void>(`/comments/${id}`, { method: 'PATCH', body: { body } });
+  request<Comment>(`/comments/${id}`, { method: 'PATCH', body: { body } });
 export const deleteComment = (id: string) => request<void>(`/comments/${id}`, { method: 'DELETE' });
 
 // --- People and chat --------------------------------------------------------
@@ -202,7 +234,7 @@ export const getProfile = (userId: string) => request<PublicProfile>(`/users/${u
 export const startConversation = async (userId: string) =>
   (await request<{ id: string }>('/conversations', { body: { userId } })).id;
 export const myConversations = () => request<Conversation[]>('/conversations');
-export const getConversation = (id: string) => request<Pick<Conversation, 'id' | 'peer'>>(`/conversations/${id}`);
+export const getConversation = (id: string) => request<ConversationDetail>(`/conversations/${id}`);
 export const getMessages = (id: string) => request<Message[]>(`/conversations/${id}/messages`);
 export const sendMessage = (id: string, body: string) =>
   request<Message>(`/conversations/${id}/messages`, { body: { body } });
@@ -233,3 +265,82 @@ export const report = (targetType: ReportTarget, targetId: string, reason: strin
 export const block = (userId: string) => request<void>(`/blocks/${userId}`, { method: 'PUT' });
 export const unblock = (userId: string) => request<void>(`/blocks/${userId}`, { method: 'DELETE' });
 export const myBlocks = () => request<BlockedUser[]>('/blocks');
+
+// --- Following and the friend circle ----------------------------------------
+
+export const follow = (userId: string, on: boolean) =>
+  request<void>(`/follows/${userId}`, { method: on ? 'PUT' : 'DELETE' });
+export const getFollowers = (userId: string, before?: string | null) =>
+  request<PersonCard[]>(`/users/${userId}/followers`, { query: { before } });
+export const getFollowing = (userId: string, before?: string | null) =>
+  request<PersonCard[]>(`/users/${userId}/following`, { query: { before } });
+export const getFriends = () => request<PersonCard[]>('/me/friends');
+export const getSuggestedPeople = () => request<PersonCard[]>('/people/suggested');
+export const userIdForName = async (username: string) =>
+  (await request<{ id: string }>(`/users/by-username/${encodeURIComponent(username.replace(/^@/, ''))}`)).id;
+
+// --- Tags -------------------------------------------------------------------
+
+export const getTrendingTags = () => request<TagInfo[]>('/tags/trending');
+
+// --- Notifications ----------------------------------------------------------
+
+export const getNotifications = (before?: string | null) =>
+  request<NotificationList>('/notifications', { query: { before } });
+export const getUnreadNotifications = async () => (await request<{ unread: number }>('/notifications/unread')).unread;
+export const markNotificationsRead = (ids?: string[]) =>
+  request<void>('/notifications/read', { body: ids ? { ids } : {} });
+export const saveNotificationSettings = (patch: Partial<NotificationSettings>) =>
+  request<NotificationSettings>('/me/notification-settings', { method: 'PUT', body: patch });
+export const challengeFriend = (toUserId: string, questId: string, note?: string | null) =>
+  request<{ id: string }>('/challenges', { body: { toUserId, questId, note: note ?? null } });
+export const acceptChallenge = (id: string) =>
+  request<{ userQuestId: string; risk: 'low' | 'medium' | 'high' }>(`/challenges/${id}/accept`, { method: 'POST' });
+export const declineChallenge = (id: string) => request<void>(`/challenges/${id}/decline`, { method: 'POST' });
+export type { AppNotification };
+
+// --- Groups -----------------------------------------------------------------
+
+export const createGroup = async (name: string, memberIds: string[]) =>
+  (await request<{ id: string }>('/groups', { body: { name, memberIds } })).id;
+export const renameGroup = (id: string, name: string) =>
+  request<void>(`/conversations/${id}`, { method: 'PATCH', body: { name } });
+export const addGroupMembers = (id: string, userIds: string[]) =>
+  request<void>(`/conversations/${id}/members`, { body: { userIds } });
+export const removeGroupMember = (id: string, userId: string) =>
+  request<void>(`/conversations/${id}/members/${userId}`, { method: 'DELETE' });
+export const muteConversation = (id: string, on: boolean) =>
+  request<void>(`/conversations/${id}/mute`, { method: on ? 'PUT' : 'DELETE' });
+export const getGroupInvite = async (id: string) =>
+  (await request<{ code: string }>(`/conversations/${id}/invite`, { method: 'POST' })).code;
+export const resetGroupInvite = (id: string) => request<void>(`/conversations/${id}/invite`, { method: 'DELETE' });
+export const previewInvite = (code: string) =>
+  request<{ id: string; name: string; memberCount: number; member: boolean }>(`/invites/${code}`);
+export const joinWithInvite = async (code: string) =>
+  (await request<{ id: string }>(`/invites/${code}/join`, { method: 'POST' })).id;
+
+// --- Bucket list ------------------------------------------------------------
+
+export const getBucket = (year?: number) => request<BucketList>('/bucket', { query: { year } });
+export const getUserBucket = (userId: string, year?: number) =>
+  request<BucketList>(`/users/${userId}/bucket`, { query: { year } });
+export const addBucketItem = (body: CreateBucketItem) => request<BucketItem>('/bucket', { body });
+export const updateBucketItem = (id: string, body: UpdateBucketItem) =>
+  request<BucketItem>(`/bucket/${id}`, { method: 'PATCH', body });
+export const deleteBucketItem = (id: string) => request<void>(`/bucket/${id}`, { method: 'DELETE' });
+export const setBucketVisibility = (bucketVisibility: BucketVisibility) =>
+  request<Me>('/me', { method: 'PATCH', body: { bucketVisibility } });
+
+// --- Calls ------------------------------------------------------------------
+
+export const startCall = (conversationId: string, mode: CallMode) =>
+  request<{ callId: string; iceServers: IceServer[] }>('/calls', { body: { conversationId, mode } });
+export const acceptCall = (id: string) =>
+  request<{ iceServers: IceServer[]; mode: CallMode }>(`/calls/${id}/accept`, { method: 'POST' });
+export const declineCall = (id: string) => request<void>(`/calls/${id}/decline`, { method: 'POST' });
+export const endCall = (id: string) => request<void>(`/calls/${id}/end`, { method: 'POST' });
+export const sendCallSignal = (
+  id: string,
+  signal: { type: 'offer' | 'answer'; sdp: string } | { type: 'ice'; candidate: string },
+) => request<void>(`/calls/${id}/signal`, { body: signal });
+export const getPendingCall = async () => (await request<{ call: CallInfo | null }>('/calls/pending')).call;
