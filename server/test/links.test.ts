@@ -149,3 +149,14 @@ describe('link pages', () => {
     expect((await get('/.well-known/assetlinks.json')).json()[0].target.package_name).toBe('app.reviva.mobile');
   });
 });
+
+describe('app configuration', () => {
+  it('lists the same link prefixes as the shared formats', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { WEB_LINK_PREFIXES } = await import('../../shared/links.js');
+    const config = readFileSync(new URL('../../app.config.ts', import.meta.url), 'utf8');
+    expect(config).toContain(
+      `const WEB_LINK_PREFIXES = [${WEB_LINK_PREFIXES.map((p) => `'${p}'`).join(', ')}] as const;`,
+    );
+  });
+});

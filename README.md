@@ -14,7 +14,10 @@ post a photo as proof, and your friends cheer you on. Finish a quest and you ear
 passport, so your profile fills up with the things you have actually done, not just the things you have
 posted. When you want company, you can join or host a meetup with people nearby who are on the same quest.
 
-Your feed is made of real things real people did today.
+Your feed is made of real things real people did today. Follow people, cheer on and reply to comments, tag
+places, people and #hashtags, keep a bucket list for the year, make group chats, call a friend by voice or
+video, and share any post, profile, meetup or tag with a link that opens straight in the app (Android and
+iPhone).
 
 ## What the name means
 

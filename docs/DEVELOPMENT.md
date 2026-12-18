@@ -93,6 +93,67 @@ gh release create v1.4.0 dist/reviva-1.4.0.apk#reviva.apk --repo manicdon7/reviv
 
 Set `APK_URL` on Render to point the button somewhere else, and `SUPPORT_EMAIL` to show a contact address.
 
+### iPhone
+
+Apple only lets an app be installed from the App Store, TestFlight, or an ad hoc build for registered devices,
+so the page has three modes for iPhone, chosen from `release.json` (`ios`) and the environment:
+
+| Mode             | Set                                                                | The page shows                                                                  |
+| ---------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| Coming soon      | nothing (the default, `ios.status: "soon"`)                        | "iPhone: coming soon", with Android available                                   |
+| App Store/Flight | `IOS_APP_URL` on Render (an App Store or TestFlight link)          | an "Install on iPhone" button to that link                                      |
+| Ad hoc IPA       | `ios.status: "adhoc"`, `ios.version`, `ios.ipaUrl` in release.json | an `itms-services` install button (devices must be in the provisioning profile) |
+
+Building needs an Apple Developer account, so it cannot be done on this machine without one:
+
+```bash
+npx eas-cli build -p ios --profile preview      # or --profile production, then: eas submit -p ios
+```
+
+`eas.json` has the profiles. Set `IOS_TEAM_ID` on Render to your Apple Team ID so the server can serve
+`/.well-known/apple-app-site-association` (Universal Links).
+
+## Shared links (deep links)
+
+Every share button (posts, profiles, meetups, tags, bucket lists, group invites, the app) sends a
+`https://<api host>/...` link, built by `shared/links.ts` (the app, the server and the tests all use it):
+
+| Link                 | Opens                 |
+| -------------------- | --------------------- |
+| `/p/:id`             | a post                |
+| `/u/:id` or `/@name` | a profile             |
+| `/m/:id`             | a meetup              |
+| `/t/:tag`            | a hashtag             |
+| `/b/:userId`         | someone's bucket list |
+| `/g/:code`           | joins a group chat    |
+
+On a phone with the app, the link opens in it: **Android App Links** (intent filters from `app.config.ts`, verified
+by `/.well-known/assetlinks.json`; the build's signing certificate fingerprint must be in `ANDROID_SHA256`) and
+**iPhone Universal Links** (`associatedDomains` plus the apple-app-site-association file, needs `IOS_TEAM_ID`).
+Without the app (or before verification), the link opens a small web page with a preview of the post, profile or
+meetup and a button to get the app. `reviva://` is the fallback scheme. `app.config.ts` keeps its own copy of the
+path list; a test fails if it drifts from `shared/links.ts`.
+
+## Messages, groups and calls
+
+- **Groups.** Messages -> the people button makes a group (up to 20 people). Admins can rename, add and remove
+  people, and share or reset the invite link. Anyone can mute or leave.
+- **Typing and Seen** travel over the websocket (`typing`, `read`).
+- **Calls.** One-to-one voice and video. The API (`/calls`, `server/src/services/calls.ts`) only introduces the two
+  phones, rings the callee (websocket plus a high-priority push on the `calls` channel) and relays WebRTC signalling;
+  audio and video go directly between phones (`react-native-webrtc`). A call needs ICE servers: set
+  `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` (Network Traversal Service), or your own `TURN_URLS`,
+  `TURN_USERNAME` and `TURN_CREDENTIAL`. Without TURN, calls work only when the phones can reach each other
+  directly, which fails on many mobile networks. Calls cannot run in Expo Go or on the web; they need the built app.
+
+## Notifications
+
+Push goes through Expo. Channels: messages, calls, quests, activity, friends. Each can be turned off in Settings
+-> Notifications (`notificationSettings` on `Me`). A new weekly quest and an evening streak reminder are sent by the
+scheduler in `server/src/services/scheduler.ts` (India time). Friends (people who follow each other) are told about
+challenges, finished quests and bucket list wins; everyone else only about direct activity (follows, Respect,
+comments, replies, mentions). Messages and activity are grouped per chat or post so they do not pile up.
+
 ## How it works
 
 **Auth.** Phone number and a 6-digit SMS code (Twilio Verify). The API issues a 15-minute access token and a
@@ -162,18 +223,23 @@ falls back to MongoDB.
 All routes are under `/v1`, take and return JSON, and need `Authorization: Bearer <access token>` unless marked
 public. Errors look like `{ "error": { "code": "full", "message": "This meetup is full." } }`.
 
-| Area          | Routes                                                                                                                                                                                                                                                                                                         |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout`                                                                                                                                                                                                                               |
-| Me            | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/interests`, `PUT /me/goal`, `PUT /me/location`, `POST /me/push-tokens`                                                                                                                                                                                        |
-| Activities    | `GET /activities`                                                                                                                                                                                                                                                                                              |
-| Quests        | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests`                                                                                                                                                                                  |
-| Posts         | `GET /media/config`, `POST /media/uploads`, `PUT /media/:id/content`, `POST /media/:id/complete`, `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `PUT/DELETE /posts/:id/save`, `GET /me/saved`, `GET/POST /posts/:id/comments` |
-| Discover      | `GET /search?q=`, `GET /activity`                                                                                                                                                                                                                                                                              |
-| People        | `GET /users/:id`                                                                                                                                                                                                                                                                                               |
-| Chat          | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws`                                                                                                                                                                         |
-| Meetups       | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues`                                                                                                                                                                                                          |
-| Safety        | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId`                                                                                                                                                                                                                                                   |
+| Area          | Routes                                                                                                                                                                                                                                                                                                          |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth (public) | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout`                                                                                                                                                                                                                                |
+| Me            | `GET/PATCH /me`, `POST /me/onboarding`, `PUT /me/interests`, `PUT /me/goal`, `PUT /me/location`, `POST /me/push-tokens`                                                                                                                                                                                         |
+| Activities    | `GET /activities`                                                                                                                                                                                                                                                                                               |
+| Quests        | `GET /quests/week`, `GET /user-quests/:id`, `POST /user-quests/:id/accept`, `POST /user-quests/:id/skip`, `POST /user-quests`                                                                                                                                                                                   |
+| Posts         | `GET /media/config`, `POST /media/uploads`, `PUT /media/:id/content`, `POST /media/:id/complete`, `POST /media`, `GET /media/:id`, `POST /posts`, `GET /feed`, `GET/DELETE /posts/:id`, `PUT/DELETE /posts/:id/reactions/:type`, `PUT/DELETE /posts/:id/save`, `GET /me/saved`, `GET/POST /posts/:id/comments`  |
+| Discover      | `GET /search?q=`, `GET /activity`                                                                                                                                                                                                                                                                               |
+| People        | `GET /users/:id`                                                                                                                                                                                                                                                                                                |
+| Chat          | `POST/GET /conversations`, `GET /conversations/:id`, `GET/POST /conversations/:id/messages`, `POST /conversations/:id/read`, `GET /ws`                                                                                                                                                                          |
+| Meetups       | `GET/POST /meetups`, `GET /meetups/:id`, `POST /meetups/:id/join`, `/leave`, `/cancel`, `GET /venues`                                                                                                                                                                                                           |
+| Social        | `PUT/DELETE /follows/:userId`, `GET /users/:id/followers`, `/following`, `GET /me/friends`, `GET /people/suggested`, `GET /tags/trending`, `POST /challenges`, `/challenges/:id/accept`, `/decline`, `GET /notifications`, `/notifications/unread`, `POST /notifications/read`, `PUT /me/notification-settings` |
+| Comments      | `GET/POST /posts/:id/comments` (with `parentId`), `PATCH/DELETE /comments/:id`, `PUT/DELETE /comments/:id/like`                                                                                                                                                                                                 |
+| Groups        | `POST /groups`, `PATCH /conversations/:id`, `POST /conversations/:id/members`, `DELETE /conversations/:id/members/:userId`, `PUT/DELETE /conversations/:id/mute`, `POST/DELETE /conversations/:id/invite`, `GET /invites/:code`, `POST /invites/:code/join`                                                     |
+| Bucket list   | `GET/POST /bucket`, `PATCH/DELETE /bucket/:id`, `GET /users/:id/bucket`                                                                                                                                                                                                                                         |
+| Calls         | `POST /calls`, `GET /calls/ice`, `GET /calls/pending`, `POST /calls/:id/accept`, `/decline`, `/end`, `/signal` (offers, answers and ICE are relayed to the other phone over the websocket)                                                                                                                      |
+| Safety        | `POST /reports`, `GET /blocks`, `PUT/DELETE /blocks/:userId`                                                                                                                                                                                                                                                    |
 
 ## Layout
 

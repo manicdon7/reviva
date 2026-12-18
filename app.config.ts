@@ -1,11 +1,14 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import { WEB_LINK_PREFIXES } from './shared/links';
 
 /**
  * Build-time settings layered on app.json.
  * EXPO_PUBLIC_API_URL is baked into the build, and the shared-link hosts (Android App Links, iPhone Universal Links) come from it. Plain http:// is allowed on Android only when the
  * API URL itself is http (a local test build against a laptop); production builds use https.
  */
+// The paths a shared link can start with. Keep in step with WEB_LINK_PREFIXES in shared/links.ts (this file is
+// loaded by Expo's config reader, which cannot import the shared TypeScript).
+const WEB_LINK_PREFIXES = ['/m/', '/p/', '/u/', '/t/', '/b/', '/g/', '/@'] as const;
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const apiUrl = process.env.EXPO_PUBLIC_API_URL ?? null;
   const cleartext = apiUrl?.startsWith('http://') ?? false;
