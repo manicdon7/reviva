@@ -698,7 +698,7 @@ export type TagInfo = { tag: string; count: number };
 /** Hashtags in a caption: "#sunrise #Marina_Beach" gives ["sunrise", "marina_beach"]. */
 export function extractTags(text: string | null | undefined): string[] {
   const found = new Set<string>();
-  for (const m of (text ?? '').matchAll(/(?:^|[^\w&])#([\p{L}\p{N}_]{2,30})/gu)) found.add(m[1]!.toLowerCase());
+  for (const m of (text ?? '').matchAll(/(?:^|[^\w&])#([\p{L}\p{M}\p{N}_]{2,30})/gu)) found.add(m[1]!.toLowerCase());
   return [...found];
 }
 
@@ -714,7 +714,7 @@ export function extractMentions(text: string | null | undefined): string[] {
 
 export const normaliseTag = (tag: string): string | null => {
   const t = tag.trim().replace(/^#+/, '').toLowerCase();
-  return /^[\p{L}\p{N}_]{2,30}$/u.test(t) ? t : null;
+  return /^[\p{L}\p{M}\p{N}_]{2,30}$/u.test(t) ? t : null;
 };
 
 // --- Meetups ----------------------------------------------------------------

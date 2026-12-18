@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -292,6 +293,57 @@ export async function chatRoutes(app: FastifyInstance, { db, hub, push, notify, 
     );
     hub.publish(target, { type: 'message_deleted', conversationId: conv._id.toHexString(), messageId: '' });
     return reply.status(204).send();
+  });
+
+  // --- Invite links ------------------------------------------------------------------------------------
+
+  /** The group's invite code, made on first use. Admins only. Sharing the link lets anyone join. */
+  app.post<{ Params: { id: string } }>('/conversations/:id/invite', async (req) => {
+    const conv = await adminGroup(req.userId, oid(req.params.id, 'This group'));
+    if (!isAdmin(conv, req.userId)) throw forbidden('Only a group admin can make an invite link.');
+    if (conv.inviteCode) return { code: conv.inviteCode };
+    const code = randomBytes(8)
+      .toString('base64url')
+      .replace(/[^A-Za-z0-9]/g, 'x')
+      .slice(0, 10);
+    await db.conversations.updateOne({ _id: conv._id }, { $set: { inviteCode: code } });
+    return { code };
+  });
+
+  /** Throws the old link away: it stops working and a new one can be made. */
+  app.delete<{ Params: { id: string } }>('/conversations/:id/invite', async (req, reply) => {
+    const conv = await adminGroup(req.userId, oid(req.params.id, 'This group'));
+    if (!isAdmin(conv, req.userId)) throw forbidden('Only a group admin can reset the invite link.');
+    await db.conversations.updateOne({ _id: conv._id }, { $unset: { inviteCode: '' } });
+    return reply.status(204).send();
+  });
+
+  app.get<{ Params: { code: string } }>('/invites/:code', async (req) => {
+    const conv = await db.conversations.findOne({ inviteCode: req.params.code, kind: 'group' });
+    if (!conv) throw notFound('This invite');
+    return {
+      id: conv._id.toHexString(),
+      name: conv.name ?? 'Group',
+      memberCount: conv.participants.length,
+      member: conv.participants.some((p) => p.equals(req.userId)),
+    };
+  });
+
+  app.post<{ Params: { code: string } }>('/invites/:code/join', async (req) => {
+    const conv = await db.conversations.findOne({ inviteCode: req.params.code, kind: 'group' });
+    if (!conv) throw notFound('This invite');
+    if (conv.participants.some((p) => p.equals(req.userId))) return { id: conv._id.toHexString() };
+    if (conv.participants.length >= MAX_GROUP_MEMBERS)
+      throw conflict(`This group is full (${MAX_GROUP_MEMBERS} people).`, 'group_full');
+    const blocked = await blockedIds(db, req.userId);
+    if (conv.participants.some((p) => blocked.some((b) => b.equals(p)))) throw forbidden('You cannot join this group.');
+    await db.conversations.updateOne({ _id: conv._id }, { $addToSet: { participants: req.userId } });
+    await systemMessage(
+      { ...conv, participants: [...conv.participants, req.userId] },
+      req.userId,
+      `${await nameOf(req.userId)} joined with an invite link`,
+    );
+    return { id: conv._id.toHexString() };
   });
 
   app.put<{ Params: { id: string } }>('/conversations/:id/mute', async (req, reply) => {

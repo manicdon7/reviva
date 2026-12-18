@@ -177,6 +177,8 @@ export type ConversationDoc = {
   name?: string | null;
   adminIds?: ObjectId[];
   mutedBy?: ObjectId[];
+  /** Anyone with this code can join the group (until an admin resets it). */
+  inviteCode?: string;
   lastMessage: string | null;
   lastSenderId: ObjectId | null;
   lastMessageAt: Date;
@@ -309,6 +311,10 @@ export async function ensureIndexes(d: Collections) {
     d.saves.createIndex({ userId: 1, createdAt: -1 }),
     d.saves.createIndex({ postId: 1 }),
     d.reactions.createIndex({ postId: 1, type: 1, createdAt: -1 }),
+    d.conversations.createIndex(
+      { inviteCode: 1 },
+      { unique: true, partialFilterExpression: { inviteCode: { $type: 'string' } } },
+    ),
     d.follows.createIndex({ followerId: 1, followeeId: 1 }, { unique: true }),
     d.follows.createIndex({ followeeId: 1, createdAt: -1 }),
     d.follows.createIndex({ followerId: 1, createdAt: -1 }),

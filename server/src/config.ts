@@ -44,6 +44,13 @@ const schema = z
     // SHA-256 fingerprints of the certificates that sign the Android app, comma separated, so shared
     // links open straight in the app (Android App Links). Defaults to the key the sideloaded APK uses.
     ANDROID_CERT_SHA256: z.string().optional(),
+    // iPhone: the Apple Team ID (for Universal Links) and where to get the app (App Store or TestFlight link).
+    IOS_TEAM_ID: z
+      .string()
+      .regex(/^[A-Z0-9]{10}$/)
+      .optional()
+      .or(z.literal('')),
+    IOS_APP_URL: z.url().optional().or(z.literal('')),
   })
   .transform((env) => {
     const twilio =
@@ -86,6 +93,8 @@ const schema = z
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
       apkUrl: env.APK_URL || null,
       supportEmail: env.SUPPORT_EMAIL || null,
+      iosTeamId: env.IOS_TEAM_ID || null,
+      iosAppUrl: env.IOS_APP_URL || null,
       androidCerts: (env.ANDROID_CERT_SHA256 || DEBUG_CERT)
         .split(',')
         .map((s) => s.trim().toUpperCase())

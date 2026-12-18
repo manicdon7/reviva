@@ -106,6 +106,8 @@ export async function buildApp(
     apkUrl: deps.config.apkUrl,
     supportEmail: deps.config.supportEmail,
     androidCerts: deps.config.androidCerts,
+    iosTeamId: deps.config.iosTeamId,
+    iosAppUrl: deps.config.iosAppUrl,
     db: deps.db,
   });
 
