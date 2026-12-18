@@ -83,7 +83,7 @@ export default function Tag() {
               title="No posts with this tag yet."
               body="Be the first: add it to a caption or in the tags field when you post."
             />
-          ) : error ? null : (
+          ) : (
             <Loading />
           )
         }

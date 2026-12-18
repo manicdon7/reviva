@@ -53,6 +53,11 @@ function stop() {
   socket = null;
 }
 
+/** Sends a small message to the server over the open socket (typing). Dropped if the socket is not open. */
+export function sendEvent(event: { type: 'typing'; conversationId: string }) {
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(event));
+}
+
 export function subscribe(handler: Handler) {
   handlers.add(handler);
   if (handlers.size === 1) start();

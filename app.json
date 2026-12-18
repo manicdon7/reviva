@@ -12,7 +12,9 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Reviva uses your location to show posts and meetups near you.",
         "NSCameraUsageDescription": "Reviva uses the camera so you can post proof of a finished quest.",
-        "NSPhotoLibraryUsageDescription": "Reviva uses your photos so you can post proof of a finished quest."
+        "NSPhotoLibraryUsageDescription": "Reviva uses your photos so you can post proof of a finished quest.",
+        "NSMicrophoneUsageDescription": "Reviva uses the microphone for calls and video proof.",
+        "UIBackgroundModes": ["audio", "remote-notification"]
       },
       "buildNumber": "9"
     },
@@ -25,7 +27,14 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.reviva.mobile",
-      "versionCode": 9
+      "versionCode": 9,
+      "permissions": [
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.CAMERA",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -58,7 +67,14 @@
         }
       ],
       "expo-notifications",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Reviva uses the camera for video calls.",
+          "microphonePermission": "Reviva uses the microphone for calls and video proof."
+        }
+      ]
     ],
     "scheme": "reviva",
     "experiments": {

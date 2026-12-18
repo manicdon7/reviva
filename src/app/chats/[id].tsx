@@ -7,16 +7,18 @@ import { Button } from '@/components/Button';
 import { Field, Notice } from '@/components/Field';
 import { KeyboardAvoid } from '@/components/KeyboardAvoid';
 import { SafetySheet, type SafetyTarget } from '@/components/SafetySheet';
+import { Avatar } from '@/components/Avatar';
 import { Header, IconButton } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { deleteMessage, editMessage, getConversation, getMessages, markRead, sendMessage } from '@/lib/api';
+import { deleteMessage, editMessage, getConversation, getMessages, markRead, sendMessage, startCall } from '@/lib/api';
+import { useCalls } from '@/lib/calls';
 import { confirm } from '@/lib/confirm';
 import { press, tap, warn } from '@/lib/haptics';
 import { useMe } from '@/lib/auth';
 import { errorText, timeAgo } from '@/lib/format';
-import { useServerEvents } from '@/lib/realtime';
+import { sendEvent, useServerEvents } from '@/lib/realtime';
 import { useUnread } from '@/lib/unread';
-import type { Message, ServerEvent } from '@shared/api';
+import type { ConversationDetail, Message, ServerEvent } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
 
 export default function Thread() {
@@ -25,7 +27,11 @@ export default function Thread() {
   const router = useRouter();
   const { c } = useTheme();
   const { refresh: refreshUnread } = useUnread();
-  const [peer, setPeer] = useState<{ id: string; name: string } | null>(null);
+  const [detail, setDetail] = useState<ConversationDetail | null>(null);
+  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const { startOutgoing } = useCalls();
+  const lastTypingSent = useRef(0);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [editing, setEditing] = useState<Message | null>(null);
@@ -37,7 +43,10 @@ export default function Thread() {
 
   useEffect(() => {
     getConversation(id)
-      .then((cv) => setPeer({ id: cv.peer.id, name: cv.peer.name || 'Reviva member' }))
+      .then((cv) => {
+        setDetail(cv);
+        setPeerReadAt(cv.peerReadAt);
+      })
       .catch(() => {});
     getMessages(id)
       .then(setMessages)
@@ -64,13 +73,25 @@ export default function Thread() {
           setEditing((cur) => (cur?.id === e.messageId ? null : cur));
           return;
         }
+        if (e.type === 'typing' && e.conversationId === id && e.userId !== me) {
+          setTyping((t) => ({ ...t, [e.userId]: Date.now() }));
+          return;
+        }
+        if (e.type === 'read' && e.conversationId === id && e.userId !== me) {
+          setPeerReadAt(e.at);
+          return;
+        }
         if (e.type !== 'message' || e.message.conversationId !== id) return;
+        setTyping((t) => {
+          const { [e.message.senderId]: _gone, ...rest } = t;
+          return rest;
+        });
         append(e.message);
         markRead(id)
           .then(refreshUnread)
           .catch(() => {});
       },
-      [id, append, refreshUnread],
+      [id, me, append, refreshUnread],
     ),
   );
 
@@ -133,23 +154,83 @@ export default function Thread() {
     }
   };
 
+  const group = detail?.kind === 'group';
+  const title = group ? (detail?.name ?? 'Group') : detail?.peer.name || 'Reviva member';
+  const typers = Object.entries(typing)
+    .filter(([, at]) => Date.now() - at < 4000)
+    .map(([uid]) => detail?.members.find((m) => m.id === uid)?.name.split(' ')[0] ?? 'Someone');
+  // A typing line fades after a few seconds without another event.
+  useEffect(() => {
+    if (Object.keys(typing).length === 0) return;
+    const timer = setTimeout(
+      () => setTyping((t) => Object.fromEntries(Object.entries(t).filter(([, at]) => Date.now() - at < 4000))),
+      4200,
+    );
+    return () => clearTimeout(timer);
+  }, [typing]);
+
+  const call = async (mode: 'voice' | 'video') => {
+    if (!detail) return;
+    try {
+      const started = await startCall(id, mode);
+      startOutgoing({ callId: started.callId, conversationId: id, mode, ice: started.iceServers, peer: detail.peer });
+    } catch (e) {
+      setError(errorText(e));
+    }
+  };
+
+  const onDraft = (t: string) => {
+    setDraft(t);
+    // Tell the others we are typing, at most every 3 seconds.
+    if (t && Date.now() - lastTypingSent.current > 3000) {
+      lastTypingSent.current = Date.now();
+      sendEvent({ type: 'typing', conversationId: id });
+    }
+  };
+
+  // The last message I sent that the other person has opened (direct chats), for "Seen".
+  const lastSeenId = (() => {
+    if (!peerReadAt || group) return null;
+    const mineSeen = messages.filter((m) => m.senderId === me && m.kind === 'text' && m.sentAt <= peerReadAt);
+    return mineSeen[mineSeen.length - 1]?.id ?? null;
+  })();
+
   return (
     <SafeAreaView edges={['top', 'bottom']} style={[styles.fill, { backgroundColor: c.surface }]}>
       <KeyboardAvoid reservesBottomInset>
         <View>
           <Header
-            title={peer?.name ?? ''}
+            title={title}
             back
             right={
               <>
-                {peer ? (
-                  <IconButton icon="user" label="View profile" onPress={() => router.push(`/user/${peer.id}`)} />
+                {detail && detail.kind === 'direct' ? (
+                  <>
+                    <IconButton icon="phone" label="Voice call" onPress={() => void call('voice')} />
+                    <IconButton icon="video" label="Video call" onPress={() => void call('video')} />
+                  </>
                 ) : null}
-                {peer ? (
+                {detail ? (
+                  <IconButton
+                    icon={detail.kind === 'group' ? 'users' : 'user'}
+                    label={detail.kind === 'group' ? 'Group info' : 'View profile'}
+                    onPress={() =>
+                      router.push(detail.kind === 'group' ? `/chats/info/${id}` : `/user/${detail.peer.id}`)
+                    }
+                  />
+                ) : null}
+                {detail && detail.kind === 'direct' ? (
                   <IconButton
                     icon="flag"
                     label="Report or block"
-                    onPress={() => setSafety({ type: 'user', id: peer.id, userId: peer.id, userName: peer.name })}
+                    onPress={() =>
+                      setSafety({
+                        type: 'user',
+                        id: detail.peer.id,
+                        userId: detail.peer.id,
+                        userName: detail.peer.name,
+                      })
+                    }
                   />
                 ) : null}
               </>
@@ -168,30 +249,66 @@ export default function Thread() {
               it.
             </T>
           }
-          renderItem={({ item: m }) => {
-            const mine = m.senderId === me;
-            return (
-              <Pressable
-                onLongPress={mine ? () => openMenu(m) : undefined}
-                delayLongPress={350}
-                accessibilityHint={mine ? 'Press and hold to edit or unsend' : undefined}
-                style={[
-                  styles.bubble,
-                  mine
-                    ? [styles.mine, { backgroundColor: c.deep }]
-                    : [styles.theirs, { backgroundColor: c.surfaceRaised, borderColor: c.line }],
-                ]}
-              >
-                <T v="body" color={mine ? 'onDeep' : 'ink'}>
+          renderItem={({ item: m, index }) => {
+            if (m.kind === 'system') {
+              return (
+                <T v="caption" color="inkMuted" style={styles.system}>
                   {m.body}
                 </T>
-                <T v="caption" color={mine ? 'onDeep' : 'inkMuted'}>
-                  {m.editedAt ? `${timeAgo(m.sentAt)} · edited` : timeAgo(m.sentAt)}
-                </T>
-              </Pressable>
+              );
+            }
+            const mine = m.senderId === me;
+            const prev = messages[index - 1];
+            const showSender = group && !mine && (!prev || prev.senderId !== m.senderId || prev.kind === 'system');
+            const person = group && !mine ? detail?.members.find((x) => x.id === m.senderId) : null;
+            return (
+              <View style={[styles.line, mine ? styles.lineMine : styles.lineTheirs]}>
+                {group && !mine ? (
+                  showSender ? (
+                    <Avatar name={person?.name ?? m.sender?.name ?? ''} uri={person?.avatarUrl} size={28} />
+                  ) : (
+                    <View style={styles.avatarSpace} />
+                  )
+                ) : null}
+                <View style={styles.stack}>
+                  {showSender ? (
+                    <T v="caption" color="inkMuted" style={styles.sender}>
+                      {m.sender?.name ?? person?.name ?? 'Member'}
+                    </T>
+                  ) : null}
+                  <Pressable
+                    onLongPress={mine ? () => openMenu(m) : undefined}
+                    delayLongPress={350}
+                    accessibilityHint={mine ? 'Press and hold to edit or unsend' : undefined}
+                    style={[
+                      styles.bubble,
+                      mine
+                        ? [styles.mine, { backgroundColor: c.deep }]
+                        : [styles.theirs, { backgroundColor: c.surfaceRaised, borderColor: c.line }],
+                    ]}
+                  >
+                    <T v="body" color={mine ? 'onDeep' : 'ink'}>
+                      {m.body}
+                    </T>
+                    <T v="caption" color={mine ? 'onDeep' : 'inkMuted'}>
+                      {m.editedAt ? `${timeAgo(m.sentAt)} · edited` : timeAgo(m.sentAt)}
+                    </T>
+                  </Pressable>
+                  {m.id === lastSeenId ? (
+                    <T v="caption" color="inkMuted" style={styles.seen}>
+                      Seen
+                    </T>
+                  ) : null}
+                </View>
+              </View>
             );
           }}
         />
+        {typers.length ? (
+          <T v="caption" color="inkMuted" style={styles.typing} accessibilityLiveRegion="polite">
+            {typers.length === 1 ? `${typers[0]} is typing…` : `${typers.join(' and ')} are typing…`}
+          </T>
+        ) : null}
         {error ? (
           <View style={styles.pad}>
             <Notice tone="danger">{error}</Notice>
@@ -221,7 +338,7 @@ export default function Thread() {
             <Field
               placeholder={editing ? 'Edit your message' : 'Message'}
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={onDraft}
               maxLength={2000}
               multiline={false}
               onSubmitEditing={send}
@@ -252,7 +369,16 @@ const styles = StyleSheet.create({
   pad: { paddingHorizontal: space[4] },
   list: { padding: space[4], gap: space[2] },
   tip: { textAlign: 'center', marginBottom: space[3] },
-  bubble: { maxWidth: '80%', borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], gap: 2 },
+  system: { textAlign: 'center', marginVertical: space[2] },
+  line: { flexDirection: 'row', alignItems: 'flex-end', gap: space[2] },
+  lineMine: { justifyContent: 'flex-end' },
+  lineTheirs: { justifyContent: 'flex-start' },
+  stack: { maxWidth: '80%' },
+  sender: { marginLeft: space[2], marginBottom: 2 },
+  avatarSpace: { width: 28 },
+  seen: { alignSelf: 'flex-end', marginTop: 2 },
+  typing: { paddingHorizontal: space[4], paddingBottom: space[1] },
+  bubble: { borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], gap: 2 },
   mine: { alignSelf: 'flex-end' },
   theirs: { alignSelf: 'flex-start', borderWidth: 1 },
   editing: {

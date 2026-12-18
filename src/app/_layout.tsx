@@ -29,6 +29,8 @@ import { BootScreen } from '@/components/Loader';
 import { Wordmark } from '@/components/Logo';
 import { T } from '@/components/Text';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { CallScreen } from '@/components/CallScreen';
+import { CallsProvider } from '@/lib/calls';
 import { CelebrationProvider } from '@/lib/celebrate';
 import { onNotificationTap, setUpNotifications } from '@/lib/notifications';
 import { isConfigured } from '@/lib/config';
@@ -121,40 +123,50 @@ function Navigator() {
   return (
     <NavigationTheme value={navTheme}>
       <UnreadProvider enabled={signedIn && onboarded}>
-        <CelebrationProvider>
-          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: c.surface },
-              // The iOS push on both platforms; sheets rise from the bottom.
-              animation: 'ios_from_right',
-              gestureEnabled: true,
-            }}
-          >
-            <Stack.Protected guard={!signedIn}>
-              <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
-            </Stack.Protected>
-            <Stack.Protected guard={signedIn && !onboarded}>
-              <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-            </Stack.Protected>
-            <Stack.Protected guard={signedIn && onboarded}>
-              <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-              <Stack.Screen name="quest/[id]" />
-              <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="post/[id]" />
-              <Stack.Screen name="user/[id]" />
-              <Stack.Screen name="chats/index" />
-              <Stack.Screen name="chats/[id]" />
-              <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="meetup/[id]" />
-              <Stack.Screen name="settings" />
-              <Stack.Screen name="privacy" />
-              <Stack.Screen name="activity" />
-            </Stack.Protected>
-          </Stack>
-        </CelebrationProvider>
+        <CallsProvider enabled={signedIn && onboarded}>
+          <CelebrationProvider>
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: c.surface },
+                // The iOS push on both platforms; sheets rise from the bottom.
+                animation: 'ios_from_right',
+                gestureEnabled: true,
+              }}
+            >
+              <Stack.Protected guard={!signedIn}>
+                <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+              </Stack.Protected>
+              <Stack.Protected guard={signedIn && !onboarded}>
+                <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+              </Stack.Protected>
+              <Stack.Protected guard={signedIn && onboarded}>
+                <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+                <Stack.Screen name="quest/[id]" />
+                <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="post/[id]" />
+                <Stack.Screen name="user/[id]" />
+                <Stack.Screen name="chats/index" />
+                <Stack.Screen name="chats/[id]" />
+                <Stack.Screen name="chats/new-group" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="chats/info/[id]" />
+                <Stack.Screen name="people/[id]" />
+                <Stack.Screen name="bucket/[id]" />
+                <Stack.Screen name="tag/[tag]" />
+                <Stack.Screen name="join/[code]" />
+                <Stack.Screen name="call/[id]" options={{ animation: 'fade' }} />
+                <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="meetup/[id]" />
+                <Stack.Screen name="settings" />
+                <Stack.Screen name="privacy" />
+                <Stack.Screen name="activity" />
+              </Stack.Protected>
+            </Stack>
+          </CelebrationProvider>
+          {signedIn && onboarded ? <CallScreen /> : null}
+        </CallsProvider>
       </UnreadProvider>
     </NavigationTheme>
   );
