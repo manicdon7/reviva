@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
+import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice } from '@/components/Field';
 import { MessagesButton } from '@/components/MessagesButton';
@@ -32,6 +33,7 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState(false);
+  const [scope, setScope] = useState<'all' | 'following'>('all');
   const loadingMore = useRef(false);
 
   const [loadedAt, setLoadedAt] = useState(0);
@@ -42,7 +44,7 @@ export default function Home() {
     inflight.current ??= (async () => {
       try {
         // This week's quests feed the passport page; a failure there never blocks the feed.
-        const [rows, quests] = await Promise.all([getFeed({}), getThisWeek().catch(() => null)]);
+        const [rows, quests] = await Promise.all([getFeed({ scope }), getThisWeek().catch(() => null)]);
         setPosts(rows);
         if (quests) setWeek(quests);
         setEnd(rows.length < 20);
@@ -55,7 +57,7 @@ export default function Home() {
       }
     })();
     return inflight.current;
-  }, []);
+  }, [scope]);
 
   // Load on mount as well as on focus: right after sign-in the tab can mount before it is focused.
   useEffect(() => {
@@ -71,7 +73,7 @@ export default function Home() {
     if (!posts?.length || end || loadingMore.current) return;
     loadingMore.current = true;
     try {
-      const rows = await getFeed({ before: posts[posts.length - 1]!.createdAt });
+      const rows = await getFeed({ scope, before: posts[posts.length - 1]!.createdAt });
       setPosts((cur) => [...(cur ?? []), ...rows.filter((r) => !cur?.some((p) => p.id === r.id))]);
       setEnd(rows.length < 20);
     } finally {
@@ -132,6 +134,14 @@ export default function Home() {
         ListHeaderComponent={
           <View style={styles.column}>
             <PassportPage quests={week} />
+            <View style={styles.scope}>
+              <Chip selected={scope === 'all'} onPress={() => setScope('all')}>
+                For you
+              </Chip>
+              <Chip icon="users" selected={scope === 'following'} onPress={() => setScope('following')}>
+                Following
+              </Chip>
+            </View>
             <StoriesRow
               me={{ name: me?.name ?? '', avatarUrl: me?.avatarUrl ?? null }}
               onMine={() => router.push('/today')}
@@ -161,13 +171,22 @@ export default function Home() {
         }
         ListEmptyComponent={
           posts ? (
-            <EmptyState
-              icon="camera"
-              scene="camera"
-              title="Your circle is quiet."
-              body="Finish a quest and post proof to get the feed going."
-              action={<Button onPress={() => router.push('/today')}>{"See this week's quests"}</Button>}
-            />
+            scope === 'following' ? (
+              <EmptyState
+                icon="users"
+                title="Follow people to fill this."
+                body="Posts from people you follow show up here, newest first."
+                action={<Button onPress={() => router.push('/explore')}>Find people</Button>}
+              />
+            ) : (
+              <EmptyState
+                icon="camera"
+                scene="camera"
+                title="Your circle is quiet."
+                body="Finish a quest and post proof to get the feed going."
+                action={<Button onPress={() => router.push('/today')}>{"See this week's quests"}</Button>}
+              />
+            )
           ) : (
             <Loading />
           )
@@ -184,6 +203,7 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  scope: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[4], paddingTop: space[2] },
   fill: { flex: 1 },
   list: { paddingBottom: space[6] },
   column: { width: '100%', maxWidth: 480, alignSelf: 'center' },

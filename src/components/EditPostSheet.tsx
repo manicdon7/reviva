@@ -1,4 +1,5 @@
-import type { FeedPost } from '@shared/api';
+import { extractTags, type FeedPost } from '@shared/api';
+import { PlaceField, TagsField } from './PostDetailsFields';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { editPost } from '@/lib/api';
@@ -32,6 +33,8 @@ function Form({ post, onClose, onSaved }: { post: FeedPost; onClose: () => void;
   const [caption, setCaption] = useState(post.caption ?? '');
   const [feeling, setFeeling] = useState<string | null>(post.feelingTag);
   const [isPrivate, setPrivate] = useState(post.visibility === 'private');
+  const [place, setPlace] = useState(post.placeName ?? '');
+  const [tags, setTags] = useState(post.tags.filter((t) => !extractTags(post.caption).includes(t)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +47,8 @@ function Form({ post, onClose, onSaved }: { post: FeedPost; onClose: () => void;
           caption: caption.trim() || null,
           feelingTag: feeling,
           visibility: isPrivate ? 'private' : 'public',
+          placeName: place.trim() || null,
+          tags,
         }),
       );
       onClose();
@@ -66,6 +71,8 @@ function Form({ post, onClose, onSaved }: { post: FeedPost; onClose: () => void;
         maxLength={500}
         error={error}
       />
+      <PlaceField value={place} onChange={setPlace} />
+      <TagsField caption={caption} tags={tags} onChange={setTags} />
       <T v="label">How did it feel?</T>
       <View style={styles.chips}>
         {FEELINGS.map((f) => (

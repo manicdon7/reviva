@@ -1,5 +1,6 @@
 import type { FeedPost } from '@shared/api';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { activityLabel } from '@/lib/activities';
 import { timeAgo } from '@/lib/format';
@@ -8,6 +9,7 @@ import { radius, space, useTheme } from '@/theme';
 import { Avatar } from './Avatar';
 import { Chip } from './Chip';
 import { PostVideo } from './PostVideo';
+import { RichText } from './RichText';
 import { CategoryChip } from './Gamify';
 import { Icon } from './Icon';
 import { Pop, Squish } from './motion';
@@ -30,6 +32,7 @@ export type PostActions = {
  */
 export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
   const { c } = useTheme();
+  const router = useRouter();
   const respected = post.myReactions.includes('respect');
   const respectCount = post.reactions.respect;
   const quest = post.questTitle ?? activityLabel(post.activity);
@@ -64,9 +67,19 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
               </T>
               <T v="body-sm" color="inkMuted">{`· ${timeAgo(post.createdAt)}`}</T>
             </View>
-            <T v="caption" color="inkMuted" numberOfLines={1}>
-              {quest}
-            </T>
+            <View style={styles.subRow}>
+              <T v="caption" color="inkMuted" numberOfLines={1} style={styles.shrink}>
+                {quest}
+              </T>
+            </View>
+            {post.placeName ? (
+              <View style={styles.subRow}>
+                <Icon name="map-pin" size={12} color="inkMuted" />
+                <T v="caption" color="inkMuted" numberOfLines={1} style={styles.shrink}>
+                  {post.placeName}
+                </T>
+              </View>
+            ) : null}
           </View>
         </Pressable>
         {on.onMore ? <ActionButton icon="more" label="More options" onPress={on.onMore} /> : null}
@@ -135,8 +148,43 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
         {post.caption ? (
           <T v="body-sm" style={styles.caption}>
             <T v="name">{`${post.author.name} `}</T>
-            {post.caption}
+            <RichText v="body-sm">{post.caption}</RichText>
           </T>
+        ) : null}
+        {post.tags.length ? (
+          <View style={styles.metaRow}>
+            {post.tags
+              .filter((t) => !(post.caption ?? '').toLowerCase().includes(`#${t}`))
+              .map((t) => (
+                <Squish
+                  key={t}
+                  onPress={() => router.push(`/tag/${encodeURIComponent(t)}`)}
+                  accessibilityRole="link"
+                  accessibilityLabel={`Hashtag ${t}`}
+                  scaleTo={0.95}
+                >
+                  <T v="body-sm" color="accentText">{`#${t}`}</T>
+                </Squish>
+              ))}
+          </View>
+        ) : null}
+        {post.mentions.length ? (
+          <View style={styles.metaRow}>
+            <T v="caption" color="inkMuted">
+              With
+            </T>
+            {post.mentions.map((m) => (
+              <Squish
+                key={m.id}
+                onPress={() => router.push(`/user/${m.id}`)}
+                accessibilityRole="link"
+                accessibilityLabel={`Profile ${m.username}`}
+                scaleTo={0.95}
+              >
+                <T v="caption" color="accentText">{`@${m.username}`}</T>
+              </Squish>
+            ))}
+          </View>
         ) : null}
         {post.feelingTag || meta ? (
           <View style={styles.metaRow}>
@@ -252,5 +300,6 @@ const styles = StyleSheet.create({
   count: { fontSize: 14, lineHeight: 18 },
   text: { paddingHorizontal: space[4], gap: 6 },
   caption: { fontSize: 15, lineHeight: 21 },
+  subRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' },
 });

@@ -1,17 +1,15 @@
 import type { FeedPost } from '@shared/api';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Share } from 'react-native';
 import { deletePost, setReaction, setSaved } from '@/lib/api';
 import { press, tap, warn } from '@/lib/haptics';
-import { activityLabel } from '@/lib/activities';
 import { useAuth } from '@/lib/auth';
 import { confirm, notify } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
+import { sharePost } from '@/lib/share';
 import { ActionSheet, type SheetAction } from './ActionSheet';
 import { EditPostSheet } from './EditPostSheet';
 import type { PostActions } from './PostCard';
-import { postLink } from '@/lib/links';
 import { SafetySheet, type SafetyTarget } from './SafetySheet';
 
 /**
@@ -69,12 +67,7 @@ export function usePostActions({
     [update],
   );
 
-  const share = useCallback((p: FeedPost) => {
-    const quest = p.questTitle ?? activityLabel(p.activity);
-    Share.share({
-      message: `${p.author.name} just did "${quest}" on Reviva. ${postLink(p.id)}`,
-    }).catch(() => {});
-  }, []);
+  const share = useCallback((p: FeedPost) => sharePost(p), []);
 
   const remove = useCallback(
     async (p: FeedPost) => {

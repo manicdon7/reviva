@@ -6,6 +6,7 @@ import { ActivityPicker } from '@/components/ActivityPicker';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice, SwitchRow } from '@/components/Field';
+import { PlaceField, TagPeopleField, TagsField, type Tagged } from '@/components/PostDetailsFields';
 import { PlayBadge } from '@/components/PostVideo';
 import { useSafetyAck } from '@/components/SafetyAck';
 import { Header, Screen, Section } from '@/components/Screen';
@@ -56,6 +57,9 @@ export default function NewPost() {
   const [feeling, setFeeling] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [shareArea, setShareArea] = useState(true);
+  const [placeName, setPlaceName] = useState('');
+  const [tags, setTags] = useState<string[]>([]);
+  const [tagged, setTagged] = useState<Tagged[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -176,6 +180,9 @@ export default function NewPost() {
         feelingTag: feeling,
         visibility,
         location: coords,
+        placeName: placeName.trim() || null,
+        tags,
+        tagged: tagged.map((t) => t.id),
       });
       const completed = progress?.status === 'completed';
       // A finished quest moves your level: read the new lifetime XP for the level bar (best effort).
@@ -329,6 +336,10 @@ export default function NewPost() {
         multiline
         maxLength={500}
       />
+
+      <PlaceField value={placeName} onChange={setPlaceName} />
+      <TagsField caption={caption} tags={tags} onChange={setTags} />
+      <TagPeopleField tagged={tagged} onChange={setTagged} />
 
       <Section title="How did it go?">
         <View style={styles.row}>
