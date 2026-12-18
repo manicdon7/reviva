@@ -63,6 +63,7 @@
     "scheme": "reviva",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "backgroundColor": "#141217"
   }
 }

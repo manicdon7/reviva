@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from 'react';
 import { ActionSheet } from '@/components/ActionSheet';
 import { TabBar, type TabItem } from '@/components/TabBar';
 import { useAuth } from '@/lib/auth';
+import { useTheme } from '@/theme';
 
 // Four tabs around the marigold "+": Today, Explore, (+), Meetups, Passport. "This week" (the full quest
 // list) stays a route, opened from Today, but has no tab of its own.
@@ -67,8 +68,12 @@ function RevivaTabBar({ state, navigateToTab }: TabBarProps) {
 }
 
 export default function TabsLayout() {
+  const { c } = useTheme();
   return (
-    <Tabs screenOptions={{ headerShown: false, animation: 'shift' }} tabBar={(props) => <RevivaTabBar {...props} />}>
+    <Tabs
+      screenOptions={{ headerShown: false, animation: 'shift', sceneStyle: { backgroundColor: c.surface } }}
+      tabBar={(props) => <RevivaTabBar {...props} />}
+    >
       <Tabs.Screen name="index" options={{ title: 'Today' }} />
       <Tabs.Screen name="explore" options={{ title: 'Explore' }} />
       <Tabs.Screen name="today" options={{ title: 'This week' }} />

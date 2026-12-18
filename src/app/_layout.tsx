@@ -6,10 +6,21 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider as NavigationTheme,
+  usePathname,
+  useRouter,
+  type ErrorBoundaryProps,
+  type Href,
+  type Theme,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
@@ -66,6 +77,27 @@ function Navigator() {
     warmUp();
   }, []);
 
+  // No white between screens: the native window and the navigation theme are the screen colour, so
+  // nothing lighter shows through while one screen slides over another (or a modal rises).
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(c.surface).catch(() => {});
+  }, [c.surface]);
+  const navTheme = useMemo<Theme>(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: c.surface,
+        card: c.surface,
+        text: c.ink,
+        border: c.line,
+        primary: c.ink,
+        notification: c.coral,
+      },
+    };
+  }, [scheme, c]);
+
   const router = useRouter();
   useEffect(() => {
     if (!signedIn || !onboarded) return;
@@ -87,42 +119,44 @@ function Navigator() {
   if (!ready) return <BootScreen />;
 
   return (
-    <UnreadProvider enabled={signedIn && onboarded}>
-      <CelebrationProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: c.surface },
-            // The iOS push on both platforms; sheets rise from the bottom.
-            animation: 'ios_from_right',
-            gestureEnabled: true,
-          }}
-        >
-          <Stack.Protected guard={!signedIn}>
-            <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
-          </Stack.Protected>
-          <Stack.Protected guard={signedIn && !onboarded}>
-            <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
-          </Stack.Protected>
-          <Stack.Protected guard={signedIn && onboarded}>
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-            <Stack.Screen name="quest/[id]" />
-            <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="post/[id]" />
-            <Stack.Screen name="user/[id]" />
-            <Stack.Screen name="chats/index" />
-            <Stack.Screen name="chats/[id]" />
-            <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
-            <Stack.Screen name="meetup/[id]" />
-            <Stack.Screen name="settings" />
-            <Stack.Screen name="privacy" />
-            <Stack.Screen name="activity" />
-          </Stack.Protected>
-        </Stack>
-      </CelebrationProvider>
-    </UnreadProvider>
+    <NavigationTheme value={navTheme}>
+      <UnreadProvider enabled={signedIn && onboarded}>
+        <CelebrationProvider>
+          <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: c.surface },
+              // The iOS push on both platforms; sheets rise from the bottom.
+              animation: 'ios_from_right',
+              gestureEnabled: true,
+            }}
+          >
+            <Stack.Protected guard={!signedIn}>
+              <Stack.Screen name="sign-in" options={{ animation: 'fade' }} />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && !onboarded}>
+              <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+            </Stack.Protected>
+            <Stack.Protected guard={signedIn && onboarded}>
+              <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+              <Stack.Screen name="quest/[id]" />
+              <Stack.Screen name="quest/new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="post/[id]" />
+              <Stack.Screen name="user/[id]" />
+              <Stack.Screen name="chats/index" />
+              <Stack.Screen name="chats/[id]" />
+              <Stack.Screen name="meetup/new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="meetup/[id]" />
+              <Stack.Screen name="settings" />
+              <Stack.Screen name="privacy" />
+              <Stack.Screen name="activity" />
+            </Stack.Protected>
+          </Stack>
+        </CelebrationProvider>
+      </UnreadProvider>
+    </NavigationTheme>
   );
 }
 
