@@ -45,6 +45,10 @@ const schema = z
     // links open straight in the app (Android App Links). Defaults to the key the sideloaded APK uses.
     ANDROID_CERT_SHA256: z.string().optional(),
     // iPhone: the Apple Team ID (for Universal Links) and where to get the app (App Store or TestFlight link).
+    // Your own TURN relay for calls (optional; Twilio's is used if these are empty and Twilio is set up).
+    TURN_URLS: z.string().optional(),
+    TURN_USERNAME: z.string().optional(),
+    TURN_CREDENTIAL: z.string().optional(),
     IOS_TEAM_ID: z
       .string()
       .regex(/^[A-Z0-9]{10}$/)
@@ -93,6 +97,16 @@ const schema = z
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
       apkUrl: env.APK_URL || null,
       supportEmail: env.SUPPORT_EMAIL || null,
+      turn:
+        env.TURN_URLS && env.TURN_USERNAME && env.TURN_CREDENTIAL
+          ? {
+              urls: env.TURN_URLS.split(',')
+                .map((u) => u.trim())
+                .filter(Boolean),
+              username: env.TURN_USERNAME,
+              credential: env.TURN_CREDENTIAL,
+            }
+          : null,
       iosTeamId: env.IOS_TEAM_ID || null,
       iosAppUrl: env.IOS_APP_URL || null,
       androidCerts: (env.ANDROID_CERT_SHA256 || DEBUG_CERT)

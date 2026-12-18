@@ -91,3 +91,52 @@ describe('public site', () => {
     expect((await t.app.inject({ method: 'GET', url: '/m/not-an-id' })).statusCode).toBe(404);
   });
 });
+
+describe('download page for both phones', () => {
+  it('shows Android and iPhone buttons, with iPhone marked coming soon until it exists', async () => {
+    const res = await t.app.inject({ method: 'GET', url: '/' });
+    expect(res.body).toContain('Download for Android');
+    expect(res.body).toContain('iPhone: coming soon');
+    expect(res.body).toContain('Install in a few steps');
+    expect(res.body).not.toContain('{{');
+    expect((await t.app.inject({ method: 'GET', url: '/download/ios' })).statusCode).toBe(404);
+    expect((await t.app.inject({ method: 'GET', url: '/ios/manifest.plist' })).statusCode).toBe(404);
+  });
+});
+
+describe('iPhone download modes', () => {
+  it('links to TestFlight or the App Store when a link is set, and fills in the Apple files', async () => {
+    const tf = await startApp({
+      env: { IOS_APP_URL: 'https://testflight.apple.com/join/ABC123', IOS_TEAM_ID: 'ABCDE12345' },
+    });
+    try {
+      const home = (await tf.app.inject({ method: 'GET', url: '/' })).body;
+      expect(home).toContain('Join on TestFlight');
+      expect(home).toContain('Get TestFlight');
+      expect(home).not.toContain('iPhone: coming soon');
+      const go = await tf.app.inject({ method: 'GET', url: '/download/ios' });
+      expect(go.statusCode).toBe(302);
+      expect(go.headers.location).toBe('https://testflight.apple.com/join/ABC123');
+      const apple = (await tf.app.inject({ method: 'GET', url: '/.well-known/apple-app-site-association' })).json();
+      expect(apple.applinks.details[0].appIDs).toEqual(['ABCDE12345.app.reviva.mobile']);
+      expect(apple.applinks.details[0].components).toContainEqual({ '/': '/@*' });
+      expect(apple.applinks.details[0].components).toContainEqual({ '/': '/p/*' });
+      // The share page offers the iPhone store link to iPhones.
+      const link = await tf.app.inject({
+        method: 'GET',
+        url: `/t/swim`,
+        headers: { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)' },
+      });
+      expect(link.body).toContain('https://testflight.apple.com/join/ABC123');
+    } finally {
+      await tf.stop();
+    }
+
+    const store = await startApp({ env: { IOS_APP_URL: 'https://apps.apple.com/in/app/reviva/id1234567890' } });
+    try {
+      expect((await store.app.inject({ method: 'GET', url: '/' })).body).toContain('Download on the App Store');
+    } finally {
+      await store.stop();
+    }
+  });
+});

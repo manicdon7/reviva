@@ -21,14 +21,44 @@ const TYPES: Record<string, string> = {
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-type Release = { version: string; date: string; sizeMb: number; sha256: string; apkUrl: string };
+type IosRelease = {
+  status?: 'testflight' | 'appstore' | 'adhoc' | 'soon';
+  version: string | null;
+  sizeMb: number | null;
+  /** TestFlight public link or App Store link. */
+  url: string | null;
+  /** A signed ad hoc .ipa that can be installed straight from this page (itms-services). */
+  ipaUrl: string | null;
+  bundleId: string;
+};
+type Release = { version: string; date: string; sizeMb: number; sha256: string; apkUrl: string; ios: IosRelease };
 
-function readRelease(apkUrlOverride: string | null): Release {
+const NO_IOS: IosRelease = {
+  status: 'soon',
+  version: null,
+  sizeMb: null,
+  url: null,
+  ipaUrl: null,
+  bundleId: 'app.reviva.mobile',
+};
+
+function readRelease(apkUrlOverride: string | null, iosUrlOverride: string | null): Release {
   const file = new URL('release.json', PUBLIC_DIR);
   const base: Release = existsSync(file)
     ? (JSON.parse(readFileSync(file, 'utf8')) as Release)
-    : { version: '', date: '', sizeMb: 0, sha256: '', apkUrl: '' };
-  return { ...base, apkUrl: apkUrlOverride || base.apkUrl };
+    : { version: '', date: '', sizeMb: 0, sha256: '', apkUrl: '', ios: NO_IOS };
+  return {
+    ...base,
+    apkUrl: apkUrlOverride || base.apkUrl,
+    ios: { ...NO_IOS, ...(base.ios ?? {}), url: iosUrlOverride || base.ios?.url || null },
+  };
+}
+
+/** How iPhone people can get the app: a store link, a signed .ipa installed from here, or not yet. */
+export function iosMode(ios: IosRelease): 'testflight' | 'appstore' | 'adhoc' | 'soon' {
+  if (ios.url) return /testflight\.apple\.com/i.test(ios.url) ? 'testflight' : 'appstore';
+  if (ios.ipaUrl && ios.ipaUrl.startsWith('https://')) return 'adhoc';
+  return 'soon';
 }
 
 function formatDate(iso: string) {
@@ -38,13 +68,74 @@ function formatDate(iso: string) {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
-function renderHome(release: Release) {
+/** The Android and iPhone buttons, shown at the top and again at the bottom of the page. */
+function ctaButtons(release: Release, host: string) {
+  const mode = iosMode(release.ios);
+  const apple =
+    '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.3 1.9-3.4 2-3.5-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 6.9 1.2 9.1.8 1.1 1.7 2.3 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-1-2.5-3.7zM14.1 5.7c.6-.8 1.1-1.8.9-2.9-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.8-1.3z"/></svg>';
+  const droid =
+    '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 20h14v-2H5v2zM12 3v10.2l3.6-3.6L17 11l-5 5-5-5 1.4-1.4 3.6 3.6V3h2z"/></svg>';
+  const iphone =
+    mode === 'soon'
+      ? `<span class="btn btn-ghost" aria-disabled="true">${apple}iPhone: coming soon</span>`
+      : mode === 'adhoc'
+        ? `<a class="btn btn-ghost" href="itms-services://?action=download-manifest&amp;url=${encodeURIComponent(`https://${host}/ios/manifest.plist`)}">${apple}Install on iPhone</a>`
+        : `<a class="btn btn-ghost" href="/download/ios">${apple}${mode === 'testflight' ? 'Join on TestFlight' : 'Download on the App Store'}</a>`;
+  return `<a class="btn" href="/download" id="download">${droid}Download for Android</a>${iphone}`;
+}
+
+function metaLines(release: Release) {
+  const mode = iosMode(release.ios);
+  const ios =
+    mode === 'soon'
+      ? 'iPhone: the App Store version is on its way.'
+      : `iPhone${release.ios.version ? `: version <b>${escapeHtml(release.ios.version)}</b>` : ''}${release.ios.sizeMb ? ` &middot; ${release.ios.sizeMb} MB` : ''} &middot; iOS 16 or newer${mode === 'testflight' ? ' &middot; via TestFlight' : ''}.`;
+  return `<p class="meta">Android: version <b>${escapeHtml(release.version)}</b> &middot; ${release.sizeMb ? `${release.sizeMb} MB` : 'app'} &middot; Android 7 or newer &middot; updated ${escapeHtml(formatDate(release.date))}</p>
+          <p class="meta soft">${ios}</p>`;
+}
+
+/** The install steps for each phone, side by side. */
+function installSteps(release: Release) {
+  const mode = iosMode(release.ios);
+  const steps = (items: string[]) =>
+    `<ol>${items.map((t, i) => `<li><span class="n num">${i + 1}</span><div>${t}</div></li>`).join('')}</ol>`;
+  const android = steps([
+    '<b>Download.</b> Tap Download for Android on your phone. If the browser warns that this type of file can harm your device, choose Download anyway: the file is the Reviva app.',
+    '<b>Open it.</b> When Android asks, allow your browser (or Files) to install apps. You only do this once.',
+    '<b>Sign in.</b> Open Reviva, enter your mobile number and the code we send, then pick a username.',
+  ]);
+  const iphone =
+    mode === 'soon'
+      ? '<p>Reviva for iPhone is on its way. Until then, share a Reviva link with friends and it opens a page that works on any phone.</p>'
+      : mode === 'testflight'
+        ? steps([
+            '<b>Get TestFlight.</b> Install Apple&rsquo;s free TestFlight app from the App Store.',
+            '<b>Join the beta.</b> Tap Join on TestFlight above, then Accept and Install.',
+            '<b>Sign in.</b> Open Reviva, enter your mobile number and the code we send, then pick a username.',
+          ])
+        : mode === 'appstore'
+          ? steps([
+              '<b>Download.</b> Tap Download on the App Store above and install Reviva.',
+              '<b>Sign in.</b> Open Reviva, enter your mobile number and the code we send, then pick a username.',
+            ])
+          : steps([
+              '<b>Install.</b> Tap Install on iPhone above and confirm. Your phone must be one registered for this test build.',
+              '<b>Trust it.</b> Open Settings, General, VPN &amp; Device Management, and trust the Reviva developer.',
+              '<b>Sign in.</b> Open Reviva, enter your mobile number and the code we send, then pick a username.',
+            ]);
+  return `<div class="card install-card"><h2>Install in a few steps</h2>
+<div class="install-grid"><div class="install-col"><h3>Android</h3>${android}</div><div class="install-col"><h3>iPhone</h3>${iphone}</div></div>
+<p class="note">Updating? Download the new file and install it over the old one. Your account and stamps stay.</p>
+<details><summary>Check the Android file (optional)</summary><p>SHA-256 of the current download:</p><code>${escapeHtml(release.sha256 || 'Published with each release.')}</code></details></div>`;
+}
+
+function renderHome(release: Release, host: string) {
   const template = readFileSync(new URL('index.html', PUBLIC_DIR), 'utf8');
   return template
-    .replaceAll('{{VERSION}}', escapeHtml(release.version))
-    .replaceAll('{{SIZE}}', release.sizeMb ? `${release.sizeMb} MB` : 'Android app')
-    .replaceAll('{{DATE}}', escapeHtml(formatDate(release.date)))
-    .replaceAll('{{SHA}}', escapeHtml(release.sha256 || 'Published with each release.'));
+    .replaceAll('{{CTA}}', ctaButtons(release, host))
+    .replaceAll('{{META}}', metaLines(release))
+    .replaceAll('{{INSTALL}}', installSteps(release))
+    .replaceAll('{{VERSION}}', escapeHtml(release.version));
 }
 
 function renderPrivacy(supportEmail: string | null) {
@@ -145,20 +236,45 @@ export function webRoutes(
     db: Database;
   },
 ) {
-  const release = readRelease(opts.apkUrl);
-  const home = existsSync(new URL('index.html', PUBLIC_DIR)) ? renderHome(release) : null;
+  const release = readRelease(opts.apkUrl, opts.iosAppUrl ?? null);
+  const hasHome = existsSync(new URL('index.html', PUBLIC_DIR));
   const privacy = renderPrivacy(opts.supportEmail);
 
   // The site loads only its own files, so the API's strict content policy stays as it is.
   const page = (html: string) => (_req: unknown, reply: import('fastify').FastifyReply) =>
     reply.header('cache-control', 'public, max-age=300').type('text/html; charset=utf-8').send(html);
 
-  if (home) app.get('/', page(home));
+  if (hasHome)
+    app.get('/', (req, reply) =>
+      reply
+        .header('cache-control', 'public, max-age=300')
+        .type('text/html; charset=utf-8')
+        .send(renderHome(release, req.hostname)),
+    );
   app.get('/privacy', page(privacy));
 
   app.get('/download', (_req, reply) => {
     if (!release.apkUrl) return reply.status(404).send({ error: { code: 'not_found', message: 'No download yet.' } });
     return reply.header('cache-control', 'no-store').redirect(release.apkUrl, 302);
+  });
+
+  // iPhone: a store or TestFlight link, or an ad hoc .ipa installed straight from the page.
+  app.get('/download/ios', (_req, reply) => {
+    if (!release.ios.url)
+      return reply.status(404).send({ error: { code: 'not_found', message: 'No iPhone download yet.' } });
+    return reply.header('cache-control', 'no-store').redirect(release.ios.url, 302);
+  });
+  app.get('/ios/manifest.plist', (req, reply) => {
+    if (iosMode(release.ios) !== 'adhoc')
+      return reply.status(404).send({ error: { code: 'not_found', message: 'Not available.' } });
+    const x = (v: string) => escapeHtml(v);
+    return reply.header('cache-control', 'no-store').type('text/xml; charset=utf-8')
+      .send(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>items</key><array><dict>
+<key>assets</key><array><dict><key>kind</key><string>software-package</string><key>url</key><string>${x(release.ios.ipaUrl!)}</string></dict></array>
+<key>metadata</key><dict><key>bundle-identifier</key><string>${x(release.ios.bundleId)}</string><key>bundle-version</key><string>${x(release.ios.version ?? release.version)}</string><key>kind</key><string>software</string><key>title</key><string>Reviva</string></dict>
+</dict></array></dict></plist>`);
   });
 
   // Android App Links: lets the installed app open https://<this host>/m/..., /p/..., /@name and the rest itself.

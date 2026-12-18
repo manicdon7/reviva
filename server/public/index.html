@@ -68,7 +68,7 @@
         <nav class="bar-nav" aria-label="Page">
           <a href="#how">How it works</a>
           <a href="#install">Install</a>
-          <a class="btn btn-sm" href="/download">Download</a>
+          <a class="btn btn-sm" href="#install">Download</a>
         </nav>
       </div>
     </header>
@@ -83,19 +83,8 @@
             week, post a photo as proof, and earn a stamp for your passport. Do it alone, with friends, or with people
             nearby.
           </p>
-          <div class="cta">
-            <a class="btn" href="/download" id="download">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-                <path fill="currentColor" d="M5 20h14v-2H5v2zM12 3v10.2l3.6-3.6L17 11l-5 5-5-5 1.4-1.4 3.6 3.6V3h2z" />
-              </svg>
-              Download for Android
-            </a>
-            <a class="btn btn-ghost" href="#install">How to install</a>
-          </div>
-          <p class="meta">
-            Version <b>{{VERSION}}</b> &middot; {{SIZE}} &middot; Android 7 or newer &middot; Updated {{DATE}}
-          </p>
-          <p class="meta soft">iPhone version coming later.</p>
+          <div class="cta">{{CTA}}</div>
+          {{META}}
         </div>
 
         <div class="stage" aria-hidden="true">
@@ -229,44 +218,11 @@
         </article>
       </section>
 
-      <section class="install" id="install">
-        <div class="card install-card">
-          <h2>Install in three steps</h2>
-          <ol>
-            <li>
-              <span class="n num">1</span>
-              <div>
-                <b>Download.</b> Tap the button on your Android phone. If the browser warns that this type of file can
-                harm your device, choose Download anyway: the file is the Reviva app.
-              </div>
-            </li>
-            <li>
-              <span class="n num">2</span>
-              <div>
-                <b>Open it.</b> When Android asks, allow your browser (or Files) to install apps. You only do this once.
-              </div>
-            </li>
-            <li>
-              <span class="n num">3</span>
-              <div>
-                <b>Sign in.</b> Open Reviva, enter your mobile number and the code we send, then pick a username.
-              </div>
-            </li>
-          </ol>
-          <p class="note">
-            Updating? Download the new file and install it over the old one. Your account and stamps stay.
-          </p>
-          <details>
-            <summary>Check the file (optional)</summary>
-            <p>SHA-256 of the current download:</p>
-            <code>{{SHA}}</code>
-          </details>
-        </div>
-      </section>
+      <section class="install" id="install">{{INSTALL}}</section>
 
       <section class="final">
         <h2>Your first stamp is one quest away.</h2>
-        <a class="btn" href="/download">Download for Android</a>
+        <div class="cta cta-center">{{CTA}}</div>
       </section>
     </main>
 

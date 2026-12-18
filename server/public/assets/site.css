@@ -892,3 +892,11 @@ footer a {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* Two download buttons side by side, and the soft "coming soon" state */
+.cta { flex-wrap: wrap; }
+.cta-center { justify-content: center; }
+.btn[aria-disabled='true'] { opacity: 0.6; pointer-events: none; }
+.install-grid { display: grid; gap: 24px; }
+@media (min-width: 760px) { .install-grid { grid-template-columns: 1fr 1fr; } }
+.install-col h3 { margin: 0 0 12px; font-size: 20px; }

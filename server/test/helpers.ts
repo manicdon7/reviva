@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { GridFSBucket, MongoClient } from 'mongodb';
-import type { Interest, Me, OnboardingRequest } from '../../shared/api.js';
+import { GridFSBucket, MongoClient, ObjectId } from 'mongodb';
+import type { Interest, Me, OnboardingRequest, ServerEvent } from '../../shared/api.js';
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { collections, ensureIndexes, type Database } from '../src/db.js';
@@ -20,12 +20,14 @@ export type TestCtx = {
   /** Tests move time by setting this. */
   clock: { now: Date };
   pushes: { userId: string; message: PushMessage }[];
+  /** Collect the live events a person would receive over the socket. */
+  listen: (userId: string) => ServerEvent[];
   /** Set when started with `{ storage: true }`: photos and videos go to this in-memory store. */
   storage: ReturnType<typeof memoryStorage> | null;
   stop: () => Promise<void>;
 };
 
-export async function startApp(opts: { storage?: boolean } = {}): Promise<TestCtx> {
+export async function startApp(opts: { storage?: boolean; env?: Record<string, string> } = {}): Promise<TestCtx> {
   const storage = opts.storage ? memoryStorage() : null;
   const mongo = await MongoMemoryServer.create();
   const client = await MongoClient.connect(mongo.getUri());
@@ -40,16 +42,17 @@ export async function startApp(opts: { storage?: boolean } = {}): Promise<TestCt
   await ensureIndexes(db);
   await seed(db);
 
-  const config = loadConfig({ NODE_ENV: 'test', MONGODB_URI: mongo.getUri(), DEV_OTP_CODE: CODE });
+  const config = loadConfig({ NODE_ENV: 'test', MONGODB_URI: mongo.getUri(), DEV_OTP_CODE: CODE, ...opts.env });
   const clock = { now: new Date('2026-12-14T06:00:00Z') }; // a Monday, 11:30 AM in India
   const pushes: TestCtx['pushes'] = [];
+  const hub = realtimeHub();
   const app = await buildApp(
     {
       config,
       db,
       otp: devOtp(db, { warn() {} } as never, CODE),
       tokens: tokenService(db, config.jwtSecret),
-      hub: realtimeHub(),
+      hub,
       push: { ...noopPush, notify: (userId, message) => pushes.push({ userId: userId.toHexString(), message }) },
       clock: () => clock.now,
       storage,
@@ -62,6 +65,17 @@ export async function startApp(opts: { storage?: boolean } = {}): Promise<TestCt
     db,
     clock,
     pushes,
+    listen: (userId) => {
+      const events: ServerEvent[] = [];
+      const socket = {
+        readyState: 1,
+        OPEN: 1,
+        send: (data: string) => events.push(JSON.parse(data) as ServerEvent),
+        on() {},
+      };
+      hub.add(new ObjectId(userId), socket as never);
+      return events;
+    },
     storage,
     stop: async () => {
       await app.close();

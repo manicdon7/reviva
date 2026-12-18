@@ -6,11 +6,14 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { ObjectId } from 'mongodb';
 import type { BuildDeps, Deps } from './deps.js';
+import { createCalls } from './services/calls.js';
+import { iceProvider } from './services/ice.js';
 import { createNotifier } from './services/notify.js';
 import { HttpError, unauthorized } from './lib/errors.js';
 import { activityRoutes } from './routes/activities.js';
 import { authRoutes } from './routes/auth.js';
 import { discoverRoutes } from './routes/discover.js';
+import { callRoutes } from './routes/calls.js';
 import { bucketRoutes } from './routes/bucket.js';
 import { wsRoutes } from './routes/ws.js';
 import { commentRoutes } from './routes/comments.js';
@@ -40,6 +43,8 @@ export async function buildApp(
   const deps: Deps = {
     ...input,
     notify: createNotifier({ db: input.db, push: input.push, hub: input.hub, clock: input.clock }),
+    calls: createCalls({ db: input.db, hub: input.hub, push: input.push, clock: input.clock }),
+    ice: iceProvider(input.config),
   };
   const app = Fastify({
     logger:
@@ -143,6 +148,7 @@ export async function buildApp(
         await socialRoutes(scope, deps);
         await wsRoutes(scope, deps);
         await bucketRoutes(scope, deps);
+        await callRoutes(scope, deps);
       });
     },
     { prefix: '/v1' },

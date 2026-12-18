@@ -3,5 +3,13 @@
   "date": "2026-12-19",
   "sizeMb": 104,
   "sha256": "aa15964af9d342980ce97e626e00346468545bd169986090a3d9383e7ff4b470",
-  "apkUrl": "https://github.com/manicdon7/reviva-releases/releases/latest/download/reviva.apk"
+  "apkUrl": "https://github.com/manicdon7/reviva-releases/releases/latest/download/reviva.apk",
+  "ios": {
+    "status": "soon",
+    "version": null,
+    "sizeMb": null,
+    "url": null,
+    "ipaUrl": null,
+    "bundleId": "app.reviva.mobile"
+  }
 }

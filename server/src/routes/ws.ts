@@ -5,10 +5,13 @@ import type { Deps } from '../deps.js';
  * Live events. Authenticated by the access token in the query string (the auth hook accepts it).
  * The server pushes events; phones may send a few small messages back (typing).
  */
-export async function wsRoutes(app: FastifyInstance, { hub }: Deps) {
+export async function wsRoutes(app: FastifyInstance, { hub, calls }: Deps) {
   const lastTyping = new Map<string, number>();
   app.get('/ws', { websocket: true }, (socket, req) => {
     hub.add(req.userId, socket);
+    // Someone opened the app from an incoming-call push: ring again if the call is still waiting.
+    const waiting = calls.pendingFor(req.userId);
+    if (waiting) void calls.info(waiting).then((call) => hub.publish(req.userId, { type: 'call_ringing', call }));
     socket.on('message', (raw) => {
       try {
         const msg = JSON.parse(String(raw)) as { type?: string; conversationId?: string };
