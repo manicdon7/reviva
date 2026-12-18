@@ -769,6 +769,8 @@ export type PersonResult = {
   username: string | null;
   avatarUrl: string | null;
   city: string;
+  following: boolean;
+  followsYou: boolean;
 };
 export type SearchResult = { people: PersonResult[]; activities: string[]; tags: TagInfo[] };
 

@@ -37,6 +37,13 @@ export const shareBucket = (owner: { id: string; name: string }, year: number) =
 export const shareGroupInvite = (name: string, code: string) =>
   send(`Join "${name}" on Reviva. ${groupInviteLink(code)}`, groupInviteLink(code));
 
+/** A meetup you are going to, sent to someone you trust (safety). The link opens it in the app. */
+export const shareMeetupPlan = (m: { id: string; title: string; when: string; place: string; host: string }) =>
+  send(
+    `I'm going to a Reviva meetup: ${m.title}, ${m.when}, at ${m.place}. Host: ${m.host}. ${meetupLink(m.id)}`,
+    meetupLink(m.id),
+  );
+
 /** Invite someone to the app itself. */
 export const shareApp = (from?: string) =>
   send(

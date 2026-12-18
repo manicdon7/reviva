@@ -23,7 +23,8 @@ export default function UserProfile() {
   const { id: raw } = useLocalSearchParams<{ id: string }>();
   const me = useMe();
   const router = useRouter();
-  const [id, setId] = useState<string | null>(IS_ID.test(raw) ? raw : null);
+  const [resolved, setResolved] = useState<string | null>(null);
+  const id = IS_ID.test(raw) ? raw : resolved;
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,9 +34,9 @@ export default function UserProfile() {
 
   // "@priya.runs" from a shared link: find the person first.
   useEffect(() => {
-    if (IS_ID.test(raw)) return setId(raw);
+    if (IS_ID.test(raw)) return;
     userIdForName(raw)
-      .then(setId)
+      .then(setResolved)
       .catch((e) => setError(errorText(e)));
   }, [raw]);
 

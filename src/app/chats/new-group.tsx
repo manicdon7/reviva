@@ -34,16 +34,17 @@ export default function NewGroup() {
       .catch(() => setFriends([]));
   }, [me]);
 
+  const searching = query.trim().length >= 2;
   useEffect(() => {
+    if (!searching) return;
     const q = query.trim();
-    if (q.length < 2) return setFound([]);
     const timer = setTimeout(() => {
       search(q)
         .then((r) => setFound(r.people.map((p) => ({ ...p, following: false, followsYou: false }))))
         .catch(() => setFound([]));
     }, 250);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, searching]);
 
   const isPicked = (id: string) => picked.some((p) => p.id === id);
   const toggle = (p: PersonCard) =>
@@ -52,8 +53,8 @@ export default function NewGroup() {
     );
 
   const list = useMemo(
-    () => (query.trim().length >= 2 ? found : (friends ?? [])).filter((p) => p.id !== me),
-    [query, found, friends, me],
+    () => (searching ? found : (friends ?? [])).filter((p) => p.id !== me),
+    [searching, found, friends, me],
   );
 
   const create = async () => {
@@ -101,11 +102,11 @@ export default function NewGroup() {
         </View>
       ) : null}
       <SearchField value={query} onChangeText={setQuery} placeholder="Search people to add" />
-      <Section title={query.trim().length >= 2 ? 'Results' : 'Your friends'}>
-        {!friends && query.trim().length < 2 ? <Loading /> : null}
+      <Section title={searching ? 'Results' : 'Your friends'}>
+        {!friends && !searching ? <Loading /> : null}
         {list.length === 0 && friends ? (
           <T v="body-sm" color="inkMuted">
-            {query.trim().length >= 2
+            {searching
               ? 'No one found.'
               : 'You have no friends yet. Follow people (and have them follow you back), or search above.'}
           </T>

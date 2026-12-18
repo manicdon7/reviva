@@ -28,7 +28,8 @@ export default function Thread() {
   const { c } = useTheme();
   const { refresh: refreshUnread } = useUnread();
   const [detail, setDetail] = useState<ConversationDetail | null>(null);
-  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [typing, setTyping] = useState<Record<string, true>>({});
+  const typingTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
   const { startOutgoing } = useCalls();
   const lastTypingSent = useRef(0);
@@ -74,7 +75,13 @@ export default function Thread() {
           return;
         }
         if (e.type === 'typing' && e.conversationId === id && e.userId !== me) {
-          setTyping((t) => ({ ...t, [e.userId]: Date.now() }));
+          // "is typing" fades four seconds after the last sign of it.
+          setTyping((t) => ({ ...t, [e.userId]: true }));
+          clearTimeout(typingTimers.current[e.userId]);
+          typingTimers.current[e.userId] = setTimeout(
+            () => setTyping((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== e.userId))),
+            4000,
+          );
           return;
         }
         if (e.type === 'read' && e.conversationId === id && e.userId !== me) {
@@ -156,18 +163,9 @@ export default function Thread() {
 
   const group = detail?.kind === 'group';
   const title = group ? (detail?.name ?? 'Group') : detail?.peer.name || 'Reviva member';
-  const typers = Object.entries(typing)
-    .filter(([, at]) => Date.now() - at < 4000)
-    .map(([uid]) => detail?.members.find((m) => m.id === uid)?.name.split(' ')[0] ?? 'Someone');
-  // A typing line fades after a few seconds without another event.
-  useEffect(() => {
-    if (Object.keys(typing).length === 0) return;
-    const timer = setTimeout(
-      () => setTyping((t) => Object.fromEntries(Object.entries(t).filter(([, at]) => Date.now() - at < 4000))),
-      4200,
-    );
-    return () => clearTimeout(timer);
-  }, [typing]);
+  const typers = Object.keys(typing).map(
+    (uid) => detail?.members.find((m) => m.id === uid)?.name.split(' ')[0] ?? 'Someone',
+  );
 
   const call = async (mode: 'voice' | 'video') => {
     if (!detail) return;

@@ -119,16 +119,17 @@ export function TagPeopleField({ tagged, onChange }: { tagged: Tagged[]; onChang
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PersonResult[]>([]);
 
+  const active = query.trim().length >= 2;
   useEffect(() => {
+    if (!active) return;
     const q = query.trim();
-    if (q.length < 2) return setResults([]);
     const timer = setTimeout(() => {
       search(q)
         .then((r) => setResults(r.people.filter((p) => !tagged.some((t) => t.id === p.id)).slice(0, 5)))
         .catch(() => setResults([]));
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, tagged]);
+  }, [query, tagged, active]);
 
   return (
     <Section title="Tag people (optional)">
@@ -140,7 +141,7 @@ export function TagPeopleField({ tagged, onChange }: { tagged: Tagged[]; onChang
         autoCorrect={false}
         accessibilityLabel="Tag people"
       />
-      {results.map((p) => (
+      {(active ? results : []).map((p) => (
         <Chip
           key={p.id}
           icon="user-plus"

@@ -1,3 +1,4 @@
+import { href } from '@/lib/nav';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
@@ -5,17 +6,26 @@ import { AppearancePicker } from '@/components/AppearancePicker';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ActivitiesEditor, GoalEditor } from '@/components/ProfileEditors';
-import { Field, Notice } from '@/components/Field';
+import { Field, Notice, SwitchRow } from '@/components/Field';
 import { UsernameField, type UsernameState } from '@/components/UsernameField';
 import { Header, Screen, Section } from '@/components/Screen';
 import { T } from '@/components/Text';
-import { deleteAccount, myBlocks, unblock, updateMe } from '@/lib/api';
+import { deleteAccount, myBlocks, saveNotificationSettings, unblock, updateMe } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import { compressAndUpload, pickPhoto } from '@/lib/media';
+import { shareApp } from '@/lib/share';
 import type { BlockedUser } from '@shared/api';
 import { space, useTheme } from '@/theme';
+
+const NOTIFICATION_ROWS = [
+  { key: 'messages', label: 'Messages', hint: 'Chats and group messages' },
+  { key: 'calls', label: 'Calls', hint: 'Incoming and missed voice and video calls' },
+  { key: 'quests', label: 'Quests', hint: 'New weekly quests and a streak reminder in the evening' },
+  { key: 'social', label: 'Activity', hint: 'Follows, Respect, comments, replies and mentions' },
+  { key: 'friends', label: 'Friends', hint: 'Challenges, what friends finish, bucket list wins' },
+] as const;
 
 const GUIDELINES = [
   'Post real proof from today. No stock photos.',
@@ -154,6 +164,46 @@ export default function Settings() {
 
       <ActivitiesEditor />
       <GoalEditor />
+
+      <Section title="Your circle">
+        <Button
+          variant="secondary"
+          icon="users"
+          onPress={() => profile && router.push(href(`/people/${profile.id}?tab=friends`))}
+        >
+          {`Friends and followers · ${profile?.followerCount ?? 0} followers`}
+        </Button>
+        <Button variant="secondary" icon="bucket" onPress={() => profile && router.push(href(`/bucket/${profile.id}`))}>
+          My bucket list
+        </Button>
+        <Button variant="outline" icon="share" onPress={() => shareApp(profile?.name)}>
+          Invite friends to Reviva
+        </Button>
+      </Section>
+
+      <Section title="Notifications">
+        <T v="body-sm" color="inkMuted">
+          Choose what can buzz your phone. You still see everything inside the app.
+        </T>
+        {NOTIFICATION_ROWS.map((row) => (
+          <SwitchRow
+            key={row.key}
+            label={row.label}
+            hint={row.hint}
+            value={profile?.notificationSettings[row.key] ?? true}
+            onValueChange={async (on) => {
+              if (!profile) return;
+              setMe({ ...profile, notificationSettings: { ...profile.notificationSettings, [row.key]: on } });
+              try {
+                await saveNotificationSettings({ [row.key]: on });
+              } catch (e) {
+                setMe(profile);
+                setMsg({ text: errorText(e), danger: true });
+              }
+            }}
+          />
+        ))}
+      </Section>
 
       <Section title="Blocked people">
         {blocks.length === 0 ? (

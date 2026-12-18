@@ -1,8 +1,7 @@
-import type { ConversationDetail } from '@shared/api';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { MAX_GROUP_MEMBERS, type ConversationDetail, type PersonCard } from '@shared/api';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Field, Notice, SwitchRow } from '@/components/Field';
@@ -24,7 +23,6 @@ import { useMe } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { errorText } from '@/lib/format';
 import { shareGroupInvite } from '@/lib/share';
-import { MAX_GROUP_MEMBERS, type PersonCard } from '@shared/api';
 import { space } from '@/theme';
 
 /** A group's people and settings: members, rename, invite link, mute, add people, leave. */
@@ -54,7 +52,8 @@ export default function GroupInfo() {
     setError(null);
     try {
       await fn();
-      after ? after() : load();
+      if (after) after();
+      else load();
     } catch (e) {
       setError(errorText(e));
     }

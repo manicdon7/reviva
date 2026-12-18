@@ -88,7 +88,12 @@ export function parseLink(input: string): LinkTarget | null {
 
   const byLetter = (LINK_LETTERS as Record<string, 'meetup' | 'post' | 'user' | 'bucket'>)[word];
   const kind = byLetter ?? (Object.values(LINK_LETTERS) as string[]).find((k) => k === word);
-  if (kind) return ID.test(value) ? { kind: kind as 'meetup' | 'post' | 'user' | 'bucket', id: value } : value.startsWith('@') && kind === 'user' && NAME.test(value.slice(1)) ? { kind: 'username', username: value.slice(1).toLowerCase() } : null;
+  if (kind)
+    return ID.test(value)
+      ? { kind: kind as 'meetup' | 'post' | 'user' | 'bucket', id: value }
+      : value.startsWith('@') && kind === 'user' && NAME.test(value.slice(1))
+        ? { kind: 'username', username: value.slice(1).toLowerCase() }
+        : null;
   if ((word === 't' || word === 'tag') && TAG.test(value)) return { kind: 'tag', tag: value.toLowerCase() };
   if ((word === 'g' || word === 'join') && CODE.test(value)) return { kind: 'group', code: value };
   return null;

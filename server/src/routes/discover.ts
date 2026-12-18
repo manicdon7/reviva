@@ -17,6 +17,7 @@ import { notFound } from '../lib/errors.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { parse } from '../lib/validate.js';
 import { blockedIds } from '../services/safety.js';
+import { relations } from '../services/social.js';
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -123,6 +124,12 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
       people.push(...typoMatches.slice(0, 10 - people.length));
     }
 
+    const rel = await relations(
+      db,
+      req.userId,
+      people.map((p) => p._id),
+    );
+
     // Hashtags that start with what was typed ("#sun" or "sun"), most used first.
     const tagQuery = normaliseTag(q);
     const tags: TagInfo[] = tagQuery ? await matchingTags(tagQuery) : [];
@@ -130,6 +137,7 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
     return {
       tags,
       people: people.map((p) => ({
+        ...rel(p._id),
         id: p._id.toHexString(),
         name: p.name,
         username: p.username ?? null,

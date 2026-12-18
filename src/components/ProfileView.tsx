@@ -1,3 +1,4 @@
+import { href } from '@/lib/nav';
 import type { FeedPost, PublicProfile } from '@shared/api';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -149,12 +150,12 @@ export function ProfileView({
           <Stat
             value={p.followerCount}
             label={p.followerCount === 1 ? 'Follower' : 'Followers'}
-            onPress={() => router.push(`/people/${p.id}?tab=followers`)}
+            onPress={() => router.push(href(`/people/${p.id}?tab=followers`))}
           />
           <Stat
             value={p.followingCount}
             label="Following"
-            onPress={() => router.push(`/people/${p.id}?tab=following`)}
+            onPress={() => router.push(href(`/people/${p.id}?tab=following`))}
           />
           <Stat value={xp} label="XP" />
         </View>
@@ -173,7 +174,7 @@ export function ProfileView({
           ) : null}
           {p.bucketVisible ? (
             <Squish
-              onPress={() => router.push(`/bucket/${p.id}`)}
+              onPress={() => router.push(href(`/bucket/${p.id}`))}
               accessibilityRole="button"
               accessibilityLabel="Bucket list"
               style={[styles.friend, { backgroundColor: c.surfaceSunk }]}

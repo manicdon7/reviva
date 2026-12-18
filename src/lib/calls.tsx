@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- the calling modules are optional native code, loaded on demand */
 import type { CallInfo, CallMode, IceServer, Person } from '@shared/api';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PermissionsAndroid, Platform } from 'react-native';

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- the calling modules are optional native code, loaded on demand */
 import { useEffect, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +15,7 @@ export function CallScreen() {
   const { call } = calls;
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (call?.phase !== 'active') return;

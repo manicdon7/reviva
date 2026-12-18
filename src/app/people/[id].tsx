@@ -1,6 +1,6 @@
 import type { PersonCard } from '@shared/api';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
@@ -22,16 +22,25 @@ export default function People() {
   const router = useRouter();
   const mine = id === me;
   const [tab, setTab] = useState<Tab>(initial === 'following' || initial === 'friends' ? initial : 'followers');
-  const [rows, setRows] = useState<PersonCard[] | null>(null);
+  const [data, setData] = useState<{ key: string; rows: PersonCard[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const key = `${tab}:${id}`;
 
-  const load = useCallback(() => {
-    setRows(null);
-    setError(null);
+  useEffect(() => {
+    let live = true;
     const call = tab === 'friends' ? getFriends() : tab === 'following' ? getFollowing(id) : getFollowers(id);
-    call.then(setRows).catch((e) => setError(errorText(e)));
-  }, [tab, id]);
-  useEffect(load, [load]);
+    call
+      .then((rows) => {
+        if (!live) return;
+        setData({ key, rows });
+        setError(null);
+      })
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [tab, id, key]);
+  const rows = data?.key === key ? data.rows : null;
 
   const title = tab === 'friends' ? 'Friend circle' : tab === 'following' ? 'Following' : 'Followers';
   return (

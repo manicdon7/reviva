@@ -1,5 +1,6 @@
 import type { FeedPost } from '@shared/api';
 import { Image } from 'expo-image';
+import { href } from '@/lib/nav';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { activityLabel } from '@/lib/activities';
@@ -158,7 +159,7 @@ export function PostCard({ post, ...on }: { post: FeedPost } & PostActions) {
               .map((t) => (
                 <Squish
                   key={t}
-                  onPress={() => router.push(`/tag/${encodeURIComponent(t)}`)}
+                  onPress={() => router.push(href(`/tag/${encodeURIComponent(t)}`))}
                   accessibilityRole="link"
                   accessibilityLabel={`Hashtag ${t}`}
                   scaleTo={0.95}

@@ -1,8 +1,9 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { WEB_LINK_PREFIXES } from './shared/links';
 
 /**
  * Build-time settings layered on app.json.
- * EXPO_PUBLIC_API_URL is baked into the build. Plain http:// is allowed on Android only when the
+ * EXPO_PUBLIC_API_URL is baked into the build, and the shared-link hosts (Android App Links, iPhone Universal Links) come from it. Plain http:// is allowed on Android only when the
  * API URL itself is http (a local test build against a laptop); production builds use https.
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
@@ -12,6 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // server's /.well-known/assetlinks.json (autoVerify) so they open straight in the app, no chooser.
   const linkHost = apiUrl?.startsWith('https://') ? new URL(apiUrl).host : null;
   const android = config.android ?? {};
+  const ios = config.ios ?? {};
 
   return {
     ...(config as ExpoConfig),
@@ -24,12 +26,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             {
               action: 'VIEW',
               autoVerify: true,
-              data: ['/m/', '/p/', '/u/'].map((pathPrefix) => ({ scheme: 'https', host: linkHost, pathPrefix })),
+              data: WEB_LINK_PREFIXES.map((pathPrefix) => ({ scheme: 'https', host: linkHost, pathPrefix })),
               category: ['BROWSABLE', 'DEFAULT'],
             },
           ],
         }
       : android,
+    // iPhone: Universal Links, so the same links open in the app (the server's apple-app-site-association file
+    // lists the paths and needs IOS_TEAM_ID).
+    ios: linkHost ? { ...ios, associatedDomains: [...(ios.associatedDomains ?? []), `applinks:${linkHost}`] } : ios,
     extra: { ...config.extra, apiUrl },
   };
 };

@@ -1,5 +1,5 @@
 import type { FeedPost } from '@shared/api';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,20 +21,31 @@ export default function Tag() {
     .replace(/^#/, '')
     .toLowerCase();
   const { c } = useTheme();
-  const router = useRouter();
-  const [posts, setPosts] = useState<FeedPost[] | null>(null);
+  const [data, setData] = useState<{ tag: string; posts: FeedPost[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [end, setEnd] = useState(false);
   const loadingMore = useRef(false);
 
+  const posts = data?.tag === tag ? data.posts : null;
+  const setPosts = useCallback(
+    (change: (cur: FeedPost[] | null) => FeedPost[] | null) =>
+      setData((d) => (d && d.tag === tag ? { tag, posts: change(d.posts) ?? [] } : d)),
+    [tag],
+  );
+
   useEffect(() => {
-    setPosts(null);
+    let live = true;
     getFeed({ tag })
       .then((rows) => {
-        setPosts(rows);
+        if (!live) return;
+        setData({ tag, posts: rows });
         setEnd(rows.length < 20);
+        setError(null);
       })
-      .catch((e) => setError(errorText(e)));
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
   }, [tag]);
 
   const more = async () => {
@@ -49,9 +60,12 @@ export default function Tag() {
     }
   };
 
-  const update = useCallback((id: string, change: (p: FeedPost) => FeedPost) => {
-    setPosts((ps) => ps?.map((p) => (p.id === id ? change(p) : p)) ?? null);
-  }, []);
+  const update = useCallback(
+    (id: string, change: (p: FeedPost) => FeedPost) => {
+      setPosts((ps) => ps?.map((p) => (p.id === id ? change(p) : p)) ?? null);
+    },
+    [setPosts],
+  );
   const { actionsFor, sheet } = usePostActions({
     update,
     onRemoved: (id) => setPosts((ps) => ps?.filter((p) => p.id !== id) ?? null),

@@ -53,20 +53,31 @@ export default function Bucket() {
   const [adding, setAdding] = useState<{ title?: string; activity?: string | null } | boolean>(false);
   const [menu, setMenu] = useState<SheetAction[] | null>(null);
 
-  const load = useCallback(() => {
-    setError(null);
-    (mine ? getBucket(year) : getUserBucket(id, year)).then(setList).catch((e) => setError(errorText(e)));
-  }, [id, mine, year]);
-  useEffect(load, [load]);
+  const [tick, setTick] = useState(0);
+  const load = useCallback(() => setTick((t) => t + 1), []);
+  useEffect(() => {
+    let live = true;
+    (mine ? getBucket(year) : getUserBucket(id, year))
+      .then((l) => {
+        if (!live) return;
+        setList(l);
+        setError(null);
+      })
+      .catch((e) => live && setError(errorText(e)));
+    return () => {
+      live = false;
+    };
+  }, [id, mine, year, tick]);
 
-  const items = list?.items ?? [];
+  const items = useMemo(() => list?.items ?? [], [list]);
   const done = items.filter((i) => i.done).length;
   const owner = mine ? (me?.name ?? '') : 'Their';
 
   const toggle = async (item: BucketItem) => {
     const next = !item.done;
     setList((l) => (l ? { ...l, items: l.items.map((i) => (i.id === item.id ? { ...i, done: next } : i)) } : l));
-    next ? success() : tap();
+    if (next) success();
+    else tap();
     try {
       const saved = await updateBucketItem(item.id, { done: next });
       setList((l) => (l ? { ...l, items: l.items.map((i) => (i.id === item.id ? saved : i)) } : l));

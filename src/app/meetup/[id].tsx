@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -14,10 +14,10 @@ import { activityIcon, activityLabel } from '@/lib/activities';
 import { useMe } from '@/lib/auth';
 import { confirm } from '@/lib/confirm';
 import { errorText, meetupFull } from '@/lib/format';
+import { shareMeetup, shareMeetupPlan } from '@/lib/share';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
 import type { MeetupDetail as Meetup } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
-import { meetupLink } from '@/lib/links';
 
 export default function MeetupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,15 +65,23 @@ export default function MeetupScreen() {
 
   // Safety: send the plan to someone you trust.
   const shareWithContact = () =>
-    Share.share({
-      message: `I'm going to a Reviva meetup: ${m.title}, ${meetupFull(m.startsAt)}, at ${m.placeName}. Host: ${m.host.name || 'Reviva member'}. ${meetupLink(m.id)}`,
-    }).catch(() => {});
+    shareMeetupPlan({
+      id: m.id,
+      title: m.title,
+      when: meetupFull(m.startsAt),
+      place: m.placeName,
+      host: m.host.name || 'Reviva member',
+    });
 
   // Invite people: the link opens this meetup in the app (or a page to get the app).
   const invite = () =>
-    Share.share({
-      message: `Join me at "${m.title}" on Reviva, ${meetupFull(m.startsAt)}. ${meetupLink(m.id)}`,
-    }).catch(() => {});
+    shareMeetup({
+      id: m.id,
+      title: m.title,
+      when: meetupFull(m.startsAt),
+      place: m.placeName,
+      host: m.host.name || 'Reviva member',
+    });
 
   const cancel = async () => {
     const yes = await confirm({

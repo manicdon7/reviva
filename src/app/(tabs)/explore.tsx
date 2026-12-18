@@ -1,19 +1,19 @@
-import type { FeedPost, SearchResult } from '@shared/api';
+import { href } from '@/lib/nav';
+import type { FeedPost, PersonCard, SearchResult, TagInfo } from '@shared/api';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActivityFilter } from '@/components/ActivityFilter';
-import { Avatar } from '@/components/Avatar';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
 import { Notice, SearchField } from '@/components/Field';
 import { PlayBadge } from '@/components/PostVideo';
+import { PersonRow } from '@/components/PersonRow';
 import { Header, Section } from '@/components/Screen';
-import { T } from '@/components/Text';
 import { Loading } from '@/components/Loader';
-import { getFeed, search } from '@/lib/api';
+import { getFeed, getSuggestedPeople, getTrendingTags, search } from '@/lib/api';
 import { activityIcon, activityLabel } from '@/lib/activities';
 import { errorText } from '@/lib/format';
 import { mediaSource } from '@/lib/http';
@@ -94,25 +94,42 @@ export default function Explore() {
           contentContainerStyle={styles.results}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
-            results?.activities.length ? (
+            results?.activities.length || results?.tags.length ? (
               <View style={styles.column}>
-                <Section title="Activities" inset>
-                  <View style={styles.chips}>
-                    {results.activities.map((a) => (
-                      <Chip
-                        key={a}
-                        icon={activityIcon(a)}
-                        onPress={() => {
-                          setActivity(a);
-                          setNearby(false);
-                          setQuery('');
-                        }}
-                      >
-                        {activityLabel(a)}
-                      </Chip>
-                    ))}
-                  </View>
-                </Section>
+                {results.tags.length ? (
+                  <Section title="Tags" inset>
+                    <View style={styles.chips}>
+                      {results.tags.map((t) => (
+                        <Chip
+                          key={t.tag}
+                          icon="hash"
+                          onPress={() => router.push(href(`/tag/${encodeURIComponent(t.tag)}`))}
+                        >
+                          {`${t.tag} · ${t.count}`}
+                        </Chip>
+                      ))}
+                    </View>
+                  </Section>
+                ) : null}
+                {results.activities.length ? (
+                  <Section title="Activities" inset>
+                    <View style={styles.chips}>
+                      {results.activities.map((a) => (
+                        <Chip
+                          key={a}
+                          icon={activityIcon(a)}
+                          onPress={() => {
+                            setActivity(a);
+                            setNearby(false);
+                            setQuery('');
+                          }}
+                        >
+                          {activityLabel(a)}
+                        </Chip>
+                      ))}
+                    </View>
+                  </Section>
+                ) : null}
                 {results.people.length ? (
                   <View style={styles.peopleTitle}>
                     <Section title="People" inset>
@@ -124,33 +141,20 @@ export default function Explore() {
             ) : undefined
           }
           ListEmptyComponent={
-            results && !results.activities.length ? (
+            results && !results.activities.length && !results.tags.length ? (
               <EmptyState icon="search" title="No one found." body="Check the username, or try part of it." />
             ) : undefined
           }
           renderItem={({ item }) => (
-            <Pressable
-              onPress={() => router.push(`/user/${item.id}`)}
-              accessibilityRole="button"
-              style={({ pressed }) => [
-                styles.person,
-                styles.column,
-                { backgroundColor: pressed ? c.surfaceSunk : c.surface },
-              ]}
-            >
-              <Avatar name={item.name} uri={item.avatarUrl} size={44} />
-              <View style={styles.flex}>
-                <T v="name">{item.username ? `@${item.username}` : item.name || 'Reviva member'}</T>
-                <T v="body-sm" color="inkMuted">
-                  {[item.username ? item.name : null, item.city].filter(Boolean).join(' · ')}
-                </T>
-              </View>
-            </Pressable>
+            <View style={styles.column}>
+              <PersonRow person={item} />
+            </View>
           )}
         />
       ) : (
         <FlatList
           key="grid"
+          ListHeaderComponent={!activity && !nearby ? <Discover /> : undefined}
           data={posts ?? []}
           keyExtractor={(p) => p.id}
           numColumns={3}
@@ -194,6 +198,48 @@ export default function Explore() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+/** Under the search box: what people are posting about, and people worth following. */
+function Discover() {
+  const router = useRouter();
+  const [tags, setTags] = useState<TagInfo[]>([]);
+  const [people, setPeople] = useState<PersonCard[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      getTrendingTags()
+        .then(setTags)
+        .catch(() => {});
+      getSuggestedPeople()
+        .then((p) => setPeople(p.slice(0, 5)))
+        .catch(() => {});
+    }, []),
+  );
+  if (tags.length === 0 && people.length === 0) return null;
+  return (
+    <View style={styles.column}>
+      {tags.length ? (
+        <Section title="Trending" inset>
+          <View style={styles.chips}>
+            {tags.map((t) => (
+              <Chip key={t.tag} icon="hash" onPress={() => router.push(href(`/tag/${encodeURIComponent(t.tag)}`))}>
+                {t.tag}
+              </Chip>
+            ))}
+          </View>
+        </Section>
+      ) : null}
+      {people.length ? (
+        <View style={styles.peopleTitle}>
+          <Section title="People you may know" inset>
+            {people.map((p) => (
+              <PersonRow key={p.id} person={p} />
+            ))}
+          </Section>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
