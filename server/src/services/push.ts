@@ -2,7 +2,15 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ObjectId } from 'mongodb';
 import type { Collections } from '../db.js';
 
-export type PushMessage = { title: string; body: string; data?: Record<string, string> };
+export type PushMessage = {
+  title: string;
+  body: string;
+  data?: Record<string, string>;
+  /** Android notification channel (messages, calls, social, quests, friends). */
+  channelId?: string;
+  /** "high" wakes the phone right away; used for messages and calls. */
+  priority?: 'default' | 'high';
+};
 
 export interface PushService {
   /** Fire and forget: never throws, never blocks the request. */
@@ -21,7 +29,7 @@ export function expoPush(db: Collections, log: FastifyBaseLogger, accessToken: s
         Accept: 'application/json',
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: JSON.stringify(tokens.map((t) => ({ to: t.token, sound: 'default', ...message }))),
+      body: JSON.stringify(tokens.map((t) => ({ to: t.token, sound: 'default', priority: 'high', ...message }))),
     });
     if (!res.ok) throw new Error(`Expo push ${res.status}`);
     const body = (await res.json()) as { data?: { status: string; details?: { error?: string } }[] };

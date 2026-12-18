@@ -3,8 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   catalogEntry,
+  extractTags,
+  normaliseTag,
   type Activity,
-  type Comment,
   type CreatePostResponse,
   type FeedPost,
   type ReactionType,
@@ -16,6 +17,8 @@ import { metresToKm, toPoint } from '../lib/geo.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { activity, coords, objectIdString, oid, parse, trimmed } from '../lib/validate.js';
 import { removeMedia } from '../services/mediaStore.js';
+import { MAX_TAGS, resolveMentions, tagsFor } from '../services/mentions.js';
+import { followingIds, friendIds } from '../services/social.js';
 import { logProgress, undoPostProgress } from '../services/quests.js';
 import { blockedIds } from '../services/safety.js';
 
@@ -30,6 +33,9 @@ const createBody = z.object({
   feelingTag: trimmed(1, 30).nullable(),
   visibility: z.enum(['public', 'private']),
   location: coords.nullable(),
+  placeName: trimmed(0, 60).nullable().optional(),
+  tags: z.array(z.string().max(40)).max(MAX_TAGS).optional(),
+  tagged: z.array(objectIdString).max(10).optional(),
 });
 
 const feedQuery = z.object({
@@ -37,6 +43,9 @@ const feedQuery = z.object({
   nearby: z.enum(['true', 'false']).optional(),
   before: z.iso.datetime().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
+  /** following: only people you follow (and you). all: everyone. */
+  scope: z.enum(['following', 'all']).default('all'),
+  tag: z.string().max(40).optional(),
 });
 
 type FeedRow = PostDoc & {
@@ -62,13 +71,21 @@ export async function queryFeed(
     postId?: ObjectId;
     postIds?: ObjectId[];
     authorId?: ObjectId;
+    /** Only these authors (the Following feed). */
+    authorIds?: ObjectId[];
+    tag?: string;
   },
 ): Promise<FeedPost[]> {
   const blocked = await blockedIds(db, me);
   const match: Document = {
     $or: [{ visibility: 'public' }, { userId: me }],
-    userId: { $nin: blocked, ...(opts.authorId ? { $eq: opts.authorId } : {}) },
+    userId: {
+      $nin: blocked,
+      ...(opts.authorId ? { $eq: opts.authorId } : {}),
+      ...(opts.authorIds ? { $in: opts.authorIds } : {}),
+    },
   };
+  if (opts.tag) match.tags = opts.tag;
   if (opts.activity) match.activity = opts.activity;
   if (opts.before) match.createdAt = { $lt: opts.before };
   if (opts.postId) match._id = opts.postId;
@@ -156,10 +173,15 @@ export async function queryFeed(
 
   const rows = await db.posts.aggregate<FeedRow>(pipeline).toArray();
   const ids = rows.map((r) => r._id);
-  const [mine, saves] = await Promise.all([
+  const mentionIds = rows.flatMap((r) => r.mentions ?? []);
+  const [mine, saves, mentioned] = await Promise.all([
     db.reactions.find({ postId: { $in: ids }, userId: me }, { projection: { postId: 1, type: 1 } }).toArray(),
     db.saves.find({ postId: { $in: ids }, userId: me }, { projection: { postId: 1 } }).toArray(),
+    mentionIds.length
+      ? db.users.find({ _id: { $in: mentionIds } }, { projection: { username: 1, name: 1 } }).toArray()
+      : Promise.resolve([]),
   ]);
+  const mentionOf = (id: ObjectId) => mentioned.find((u) => u._id.equals(id));
 
   return rows.map((p) => ({
     id: p._id.toHexString(),
@@ -176,6 +198,12 @@ export async function queryFeed(
     thumbUrl: p.thumbId ? mediaUrl(p.thumbId) : null,
     caption: p.caption,
     feelingTag: p.feelingTag,
+    placeName: p.placeName ?? null,
+    tags: p.tags ?? [],
+    mentions: (p.mentions ?? []).flatMap((id) => {
+      const u = mentionOf(id);
+      return u?.username ? [{ id: id.toHexString(), username: u.username, name: u.name }] : [];
+    }),
     visibility: p.visibility,
     createdAt: p.createdAt.toISOString(),
     editedAt: p.editedAt ? p.editedAt.toISOString() : null,
@@ -189,7 +217,7 @@ export async function queryFeed(
   }));
 }
 
-export async function postRoutes(app: FastifyInstance, { db, clock, storage }: Deps) {
+export async function postRoutes(app: FastifyInstance, { db, clock, storage, notify }: Deps) {
   async function visiblePost(me: ObjectId, id: ObjectId) {
     const [post] = await queryFeed(db, me, { postId: id, limit: 1 });
     if (!post) throw notFound('This post');
@@ -227,6 +255,14 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
     }
     if (found.kind === 'video' && !thumbId) throw badRequest('Add a preview image for the video.', 'missing_media');
 
+    const caption = body.caption || null;
+    const tags = tagsFor(caption, body.tags);
+    const people = await resolveMentions(
+      db,
+      req.userId,
+      caption,
+      (body.tagged ?? []).map((t) => new ObjectId(t)),
+    );
     const postId = new ObjectId();
     await db.posts.insertOne({
       _id: postId,
@@ -236,8 +272,11 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
       mediaId,
       mediaKind: found.kind,
       thumbId,
-      caption: body.caption || null,
+      caption,
       feelingTag: body.feelingTag,
+      placeName: body.placeName || null,
+      tags,
+      mentions: people.map((p) => p.id),
       visibility: body.visibility,
       location: body.location ? toPoint(body.location) : null,
       reactionCounts: { respect: 0, inspired: 0, count_me_in: 0 },
@@ -246,13 +285,45 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
     });
     const { counted, ...progress } = await logProgress(db, req.userId, userQuestId, clock());
     if (!counted) await db.posts.updateOne({ _id: postId }, { $set: { counted: false } });
+
+    // Tell the people who were mentioned or tagged (not for private posts), and the friend circle when a quest is done.
+    const previewId = thumbId ?? mediaId;
+    if (body.visibility === 'public') {
+      for (const p of people)
+        notify.emit(p.id, {
+          type: p.inText ? 'mention' : 'tagged',
+          actorId: req.userId,
+          subject: (caption ?? '').slice(0, 80),
+          url: `/post/${postId.toHexString()}`,
+          postId,
+          mediaId: previewId,
+        });
+      if (progress.status === 'completed' && counted) {
+        for (const friend of (await friendIds(db, req.userId)).slice(0, 100)) {
+          if (people.some((p) => p.id.equals(friend))) continue;
+          notify.emit(friend, {
+            type: 'friend_done',
+            actorId: req.userId,
+            subject: quest.title,
+            url: `/post/${postId.toHexString()}`,
+            postId,
+            mediaId: previewId,
+          });
+        }
+      }
+    }
     reply.status(201);
     return { postId: postId.toHexString(), progress };
   });
 
   app.get('/feed', async (req) => {
     const q = parse(feedQuery, req.query);
+    const tag = q.tag ? normaliseTag(q.tag) : null;
+    if (q.tag && !tag) throw badRequest('That tag is not valid.', 'validation');
+    const authorIds = q.scope === 'following' ? [req.userId, ...(await followingIds(db, req.userId))] : undefined;
     return queryFeed(db, req.userId, {
+      authorIds,
+      tag: tag ?? undefined,
       activity: q.activity,
       nearby: q.nearby === 'true',
       before: q.before ? new Date(q.before) : undefined,
@@ -288,6 +359,8 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
           caption: trimmed(0, 500).nullable().optional(),
           feelingTag: trimmed(1, 30).nullable().optional(),
           visibility: z.enum(['public', 'private']).optional(),
+          placeName: trimmed(0, 60).nullable().optional(),
+          tags: z.array(z.string().max(40)).max(MAX_TAGS).optional(),
         })
         .strict(),
       req.body,
@@ -296,6 +369,17 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
     if (body.caption !== undefined) set.caption = body.caption || null;
     if (body.feelingTag !== undefined) set.feelingTag = body.feelingTag;
     if (body.visibility !== undefined) set.visibility = body.visibility;
+    if (body.placeName !== undefined) set.placeName = body.placeName || null;
+    if (body.caption !== undefined || body.tags !== undefined) {
+      // Hashtags follow the caption; tags added by hand stay unless a new list is sent.
+      const current = await db.posts.findOne({ _id: id, userId: req.userId }, { projection: { caption: 1, tags: 1 } });
+      if (!current) throw notFound('This post');
+      const was = new Set(extractTags(current.caption));
+      const handAdded = (current.tags ?? []).filter((t) => !was.has(t));
+      const caption = body.caption !== undefined ? body.caption || null : current.caption;
+      set.tags = tagsFor(caption, body.tags ?? handAdded);
+      set.mentions = (await resolveMentions(db, req.userId, caption)).map((p) => p.id);
+    }
     if (Object.keys(set).length) {
       const res = await db.posts.updateOne({ _id: id, userId: req.userId }, { $set: { ...set, editedAt: clock() } });
       if (!res.matchedCount) throw notFound('This post');
@@ -313,6 +397,17 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
     try {
       await db.reactions.insertOne({ _id: new ObjectId(), postId, userId: req.userId, type, createdAt: clock() });
       await db.posts.updateOne({ _id: postId }, { $inc: { [`reactionCounts.${type}`]: 1 } });
+      if (type === 'respect') {
+        const post = await db.posts.findOne({ _id: postId }, { projection: { userId: 1, mediaId: 1, thumbId: 1 } });
+        if (post)
+          notify.emit(post.userId, {
+            type: 'respect',
+            actorId: req.userId,
+            url: `/post/${postId.toHexString()}`,
+            postId,
+            mediaId: post.thumbId ?? post.mediaId,
+          });
+      }
     } catch (e) {
       if (!(e instanceof MongoServerError && e.code === 11000)) throw e;
     }
@@ -350,73 +445,5 @@ export async function postRoutes(app: FastifyInstance, { db, clock, storage }: D
     const posts = await queryFeed(db, req.userId, { postIds: saves.map((s) => s.postId), limit: 60 });
     const order = new Map(saves.map((s, i) => [s.postId.toHexString(), i]));
     return posts.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  });
-
-  app.get<{ Params: { id: string } }>('/posts/:id/comments', async (req): Promise<Comment[]> => {
-    const postId = oid(req.params.id, 'This post');
-    await visiblePost(req.userId, postId);
-    const blocked = await blockedIds(db, req.userId);
-    const rows = await db.comments
-      .aggregate<{
-        _id: ObjectId;
-        body: string;
-        createdAt: Date;
-        editedAt?: Date | null;
-        author: { _id: ObjectId; name: string; username?: string };
-      }>([
-        { $match: { postId, userId: { $nin: blocked } } },
-        { $sort: { createdAt: 1 } },
-        { $limit: 200 },
-        {
-          $lookup: {
-            from: 'users',
-            localField: 'userId',
-            foreignField: '_id',
-            as: 'author',
-            pipeline: [{ $project: { name: 1, username: 1 } }],
-          },
-        },
-        { $unwind: '$author' },
-      ])
-      .toArray();
-    return rows.map((c) => ({
-      id: c._id.toHexString(),
-      author: { id: c.author._id.toHexString(), name: c.author.name, username: c.author.username ?? null },
-      body: c.body,
-      createdAt: c.createdAt.toISOString(),
-      editedAt: c.editedAt ? c.editedAt.toISOString() : null,
-    }));
-  });
-
-  app.post<{ Params: { id: string } }>('/posts/:id/comments', async (req, reply) => {
-    const postId = oid(req.params.id, 'This post');
-    const { body } = parse(z.object({ body: trimmed(1, 500) }), req.body);
-    await visiblePost(req.userId, postId);
-    await db.comments.insertOne({ _id: new ObjectId(), postId, userId: req.userId, body, createdAt: clock() });
-    await db.posts.updateOne({ _id: postId }, { $inc: { commentCount: 1 } });
-    return reply.status(201).send();
-  });
-
-  /** Edit your own comment. */
-  app.patch<{ Params: { id: string } }>('/comments/:id', async (req, reply) => {
-    const id = oid(req.params.id, 'This comment');
-    const { body } = parse(z.object({ body: trimmed(1, 500) }), req.body);
-    const res = await db.comments.updateOne({ _id: id, userId: req.userId }, { $set: { body, editedAt: clock() } });
-    if (!res.matchedCount) throw notFound('This comment');
-    return reply.status(204).send();
-  });
-
-  /** Delete your own comment, or any comment on your own post. */
-  app.delete<{ Params: { id: string } }>('/comments/:id', async (req, reply) => {
-    const id = oid(req.params.id, 'This comment');
-    const comment = await db.comments.findOne({ _id: id });
-    if (!comment) throw notFound('This comment');
-    const mine = comment.userId.equals(req.userId);
-    const onMyPost =
-      !mine && (await db.posts.countDocuments({ _id: comment.postId, userId: req.userId }, { limit: 1 }));
-    if (!mine && !onMyPost) throw notFound('This comment');
-    if ((await db.comments.deleteOne({ _id: id })).deletedCount)
-      await db.posts.updateOne({ _id: comment.postId }, { $inc: { commentCount: -1 } });
-    return reply.status(204).send();
   });
 }

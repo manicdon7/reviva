@@ -6,10 +6,14 @@ import {
   activityMatches,
   editDistance,
   normaliseActivity,
+  normaliseTag,
+  normaliseUsername,
   type ActivityItem,
   type SearchResult,
+  type TagInfo,
 } from '../../../shared/api.js';
 import type { Deps } from '../deps.js';
+import { notFound } from '../lib/errors.js';
 import { avatarUrl, mediaUrl } from '../lib/mappers.js';
 import { parse } from '../lib/validate.js';
 import { blockedIds } from '../services/safety.js';
@@ -18,6 +22,44 @@ const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Explore's search, and the Activity inbox (Respect and comments on your posts). */
 export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
+  /** Public hashtags starting with `prefix`, with how many posts use them. */
+  async function matchingTags(prefix: string): Promise<TagInfo[]> {
+    const rows = await db.posts
+      .aggregate<{ _id: string; n: number }>([
+        { $match: { visibility: 'public', tags: { $regex: `^${escapeRegex(prefix)}` } } },
+        { $unwind: '$tags' },
+        { $match: { tags: { $regex: `^${escapeRegex(prefix)}` } } },
+        { $group: { _id: '$tags', n: { $sum: 1 } } },
+        { $sort: { n: -1, _id: 1 } },
+        { $limit: 8 },
+      ])
+      .toArray();
+    return rows.map((r) => ({ tag: r._id, count: r.n }));
+  }
+
+  /** What people are posting about lately. */
+  app.get('/tags/trending', async (): Promise<TagInfo[]> => {
+    const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+    const rows = await db.posts
+      .aggregate<{ _id: string; n: number }>([
+        { $match: { visibility: 'public', createdAt: { $gte: since }, tags: { $exists: true, $ne: [] } } },
+        { $unwind: '$tags' },
+        { $group: { _id: '$tags', n: { $sum: 1 } } },
+        { $sort: { n: -1, _id: 1 } },
+        { $limit: 12 },
+      ])
+      .toArray();
+    return rows.map((r) => ({ tag: r._id, count: r.n }));
+  });
+
+  /** Opens a @mention: who is this username? */
+  app.get<{ Params: { username: string } }>('/users/by-username/:username', async (req) => {
+    const name = normaliseUsername(req.params.username);
+    const user = name ? await db.users.findOne({ username: name, onboarded: true }, { projection: { _id: 1 } }) : null;
+    if (!user || (await blockedIds(db, req.userId)).some((b) => b.equals(user._id))) throw notFound('This person');
+    return { id: user._id.toHexString() };
+  });
+
   app.get('/search', async (req): Promise<SearchResult> => {
     const { q } = parse(z.object({ q: z.string().trim().min(1).max(40) }), req.query);
     const handle = q.replace(/^@+/, '');
@@ -81,7 +123,12 @@ export async function discoverRoutes(app: FastifyInstance, { db }: Deps) {
       people.push(...typoMatches.slice(0, 10 - people.length));
     }
 
+    // Hashtags that start with what was typed ("#sun" or "sun"), most used first.
+    const tagQuery = normaliseTag(q);
+    const tags: TagInfo[] = tagQuery ? await matchingTags(tagQuery) : [];
+
     return {
+      tags,
       people: people.map((p) => ({
         id: p._id.toHexString(),
         name: p.name,

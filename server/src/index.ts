@@ -4,6 +4,8 @@ import { connectDatabase } from './db.js';
 import { systemClock } from './lib/time.js';
 import { seed } from './seed/seed.js';
 import { migrateLegacyActivities } from './services/activities.js';
+import { createNotifier } from './services/notify.js';
+import { sendScheduledPushes } from './services/scheduler.js';
 import { devOtp, twilioOtp, withTestNumbers } from './services/otp.js';
 import { expoPush } from './services/push.js';
 import { realtimeHub } from './services/realtime.js';
@@ -29,6 +31,8 @@ async function main() {
     : process.env.MEDIA_STORAGE === 'memory'
       ? memoryStorage()
       : null;
+  const hub = realtimeHub();
+  const push = expoPush(db, lazyLog, config.expoAccessToken);
   const app = await buildApp({
     config,
     db,
@@ -37,12 +41,27 @@ async function main() {
       config.testLogin,
     ),
     tokens: tokenService(db, config.jwtSecret),
-    hub: realtimeHub(),
-    push: expoPush(db, lazyLog, config.expoAccessToken),
+    hub,
+    push,
     clock: systemClock,
     storage,
   });
   log = app.log;
+  // New-quest and streak pushes: checked every 5 minutes, each person at most once per week or day.
+  let pushing = false;
+  setInterval(
+    () => {
+      if (pushing) return;
+      pushing = true;
+      sendScheduledPushes(
+        { db, notify: createNotifier({ db, push, hub, clock: systemClock }), log: app.log },
+        new Date(),
+      )
+        .catch((err) => app.log.warn({ err }, 'scheduled pushes failed'))
+        .finally(() => (pushing = false));
+    },
+    5 * 60 * 1000,
+  ).unref();
   // Unfinished uploads older than a day are removed hourly.
   setInterval(() => void purgeStaleUploads(db, storage, new Date()).catch(() => {}), 60 * 60 * 1000).unref();
   app.log.info({ seeded, migrated }, 'library ready');

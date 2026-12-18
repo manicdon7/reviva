@@ -55,6 +55,13 @@ export async function safetyRoutes(app: FastifyInstance, { db, clock }: Deps) {
     } catch (e) {
       if (!(e instanceof MongoServerError && e.code === 11000)) throw e;
     }
+    // Blocking ends any following, both ways.
+    await db.follows.deleteMany({
+      $or: [
+        { followerId: req.userId, followeeId: blockedId },
+        { followerId: blockedId, followeeId: req.userId },
+      ],
+    });
     return reply.status(204).send();
   });
 

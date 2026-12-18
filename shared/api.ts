@@ -318,6 +318,12 @@ export type Me = {
   interests: Interest[];
   goal: Goal | null;
   streak: Streak;
+  /** Which kinds of push notification this person wants. */
+  notificationSettings: NotificationSettings;
+  /** Who can see this person's bucket list. */
+  bucketVisibility: BucketVisibility;
+  followerCount: number;
+  followingCount: number;
 };
 
 export type OnboardingRequest = {
@@ -329,6 +335,7 @@ export type OnboardingRequest = {
 };
 
 export type UpdateMeRequest = {
+  bucketVisibility?: BucketVisibility;
   name?: string;
   username?: string;
   bio?: string | null;
@@ -353,6 +360,16 @@ export type PublicProfile = {
   meetupCount: number;
   /** Lifetime XP from finished quests. Optional: older servers leave it out. */
   xp?: number;
+  followerCount: number;
+  followingCount: number;
+  /** The viewer follows this person. */
+  following: boolean;
+  /** This person follows the viewer. */
+  followsYou: boolean;
+  /** Both follow each other: the friend circle. */
+  isFriend: boolean;
+  /** The viewer is allowed to open this person's bucket list. */
+  bucketVisible: boolean;
   completedQuests: UserQuest[];
   posts: { id: string; mediaUrl: string; mediaKind: MediaKind; activity: Activity; createdAt: string }[];
 };
@@ -438,6 +455,12 @@ export type CreatePostRequest = {
   feelingTag: string | null;
   visibility: Visibility;
   location: Coords | null;
+  /** A place name to show on the post. Optional; the exact position is never shown. */
+  placeName?: string | null;
+  /** Extra hashtags besides the ones typed in the caption. */
+  tags?: string[];
+  /** People to tag in the photo, by id. They are told. */
+  tagged?: string[];
 };
 
 export type CreatePostResponse = { postId: string; progress: QuestProgress };
@@ -453,6 +476,12 @@ export type FeedPost = {
   thumbUrl: string | null;
   caption: string | null;
   feelingTag: string | null;
+  /** A place the author chose to name ("Marina Beach"). */
+  placeName: string | null;
+  /** Hashtags from the caption and any added as tags, lowercase, without the #. */
+  tags: string[];
+  /** People mentioned in the caption or tagged in the photo. */
+  mentions: { id: string; username: string; name: string }[];
   visibility: Visibility;
   createdAt: string;
   /** Set when the author changed the caption, feeling or visibility after posting. */
@@ -469,40 +498,224 @@ export type FeedPost = {
   saved: boolean;
 };
 
-export type UpdatePostRequest = { caption?: string | null; feelingTag?: string | null; visibility?: Visibility };
+export type UpdatePostRequest = {
+  caption?: string | null;
+  feelingTag?: string | null;
+  visibility?: Visibility;
+  placeName?: string | null;
+  tags?: string[];
+};
 
 export type Comment = {
   id: string;
-  author: { id: string; name: string; username: string | null };
+  author: { id: string; name: string; username: string | null; avatarUrl: string | null };
   body: string;
   createdAt: string;
   editedAt: string | null;
+  /** The comment this one replies to, or null for a top-level comment. */
+  parentId: string | null;
+  /** Respect given to the comment. */
+  likes: number;
+  liked: boolean;
+  replyCount: number;
+  mentions: { id: string; username: string }[];
 };
+
+export type CreateCommentRequest = { body: string; parentId?: string | null };
 
 // --- Chat -------------------------------------------------------------------
 
+export type Person = { id: string; name: string; username: string | null; avatarUrl: string | null };
+
 export type Conversation = {
   id: string;
-  peer: { id: string; name: string; username: string | null; avatarUrl: string | null };
+  kind: 'direct' | 'group';
+  /** The other person in a direct chat. For a group, the most recent sender or the first member. */
+  peer: Person;
+  /** Group name; null for a direct chat. */
+  name: string | null;
+  memberCount: number;
   lastMessage: string | null;
   lastMessageAt: string;
   unread: boolean;
+  muted: boolean;
+};
+
+export type ConversationDetail = {
+  id: string;
+  kind: 'direct' | 'group';
+  name: string | null;
+  peer: Person;
+  members: (Person & { admin: boolean })[];
+  muted: boolean;
+  /** When the other person (direct chats) last opened the chat, for "Seen". */
+  peerReadAt: string | null;
 };
 
 export type Message = {
   id: string;
   conversationId: string;
   senderId: string;
+  /** Who sent it, for showing names in groups. */
+  sender: { id: string; name: string } | null;
+  /** A system line such as "Asha added Ravi" or "Missed video call". */
+  kind: 'text' | 'system';
   body: string;
   sentAt: string;
   editedAt: string | null;
 };
 
+export type CreateGroupRequest = { name: string; memberIds: string[] };
+export const MAX_GROUP_MEMBERS = 30;
+
+// --- Calls ------------------------------------------------------------------
+
+export type CallMode = 'voice' | 'video';
+export type IceServer = { urls: string | string[]; username?: string; credential?: string };
+export type CallInfo = { id: string; conversationId: string; mode: CallMode; from: Person };
+
+/** What a phone sends to set up a call. The API relays these between the two people. */
+export type CallSignal =
+  | { type: 'call_invite'; conversationId: string; mode: CallMode }
+  | { type: 'call_accept'; callId: string }
+  | { type: 'call_decline'; callId: string }
+  | { type: 'call_end'; callId: string }
+  | { type: 'call_offer'; callId: string; sdp: string }
+  | { type: 'call_answer'; callId: string; sdp: string }
+  | { type: 'call_ice'; callId: string; candidate: string };
+
 /** Events pushed over the /v1/ws socket. */
 export type ServerEvent =
   | { type: 'message'; message: Message }
   | { type: 'message_updated'; message: Message }
-  | { type: 'message_deleted'; conversationId: string; messageId: string };
+  | { type: 'message_deleted'; conversationId: string; messageId: string }
+  | { type: 'typing'; conversationId: string; userId: string }
+  | { type: 'read'; conversationId: string; userId: string; at: string }
+  | { type: 'notification'; unread: number }
+  | { type: 'call_ringing'; call: CallInfo }
+  | { type: 'call_started'; callId: string; ice: IceServer[]; you: 'caller' | 'callee' }
+  | { type: 'call_offer'; callId: string; sdp: string }
+  | { type: 'call_answer'; callId: string; sdp: string }
+  | { type: 'call_ice'; callId: string; candidate: string }
+  | { type: 'call_ended'; callId: string; reason: 'ended' | 'declined' | 'missed' | 'busy' | 'failed' };
+
+// --- Social graph -----------------------------------------------------------
+
+export type PersonCard = Person & {
+  city: string;
+  following: boolean;
+  followsYou: boolean;
+  /** For suggestions: why this person is shown ("2 shared activities"). */
+  reason?: string;
+};
+
+// --- Notifications ----------------------------------------------------------
+
+export type NotificationType =
+  | 'follow'
+  | 'respect'
+  | 'comment'
+  | 'reply'
+  | 'comment_like'
+  | 'mention'
+  | 'tagged'
+  | 'group_added'
+  | 'quest_new'
+  | 'quest_reminder'
+  | 'friend_done'
+  | 'challenge'
+  | 'challenge_accepted'
+  | 'bucket_done';
+
+/** Switches for the kinds of push notification. */
+export type NotificationSettings = {
+  messages: boolean;
+  quests: boolean;
+  social: boolean;
+  friends: boolean;
+  calls: boolean;
+};
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  messages: true,
+  quests: true,
+  social: true,
+  friends: true,
+  calls: true,
+};
+
+export type AppNotification = {
+  id: string;
+  type: NotificationType;
+  actor: Person | null;
+  text: string;
+  /** Where tapping it goes, such as /post/<id>. */
+  url: string;
+  mediaUrl: string | null;
+  createdAt: string;
+  read: boolean;
+  /** Set for a challenge that can still be accepted or declined. */
+  challengeId: string | null;
+};
+
+export type NotificationList = { items: AppNotification[]; unread: number };
+
+// --- Challenges between friends ---------------------------------------------
+
+export type ChallengeRequest = { toUserId: string; questId: string; note?: string | null };
+
+// --- Bucket list ------------------------------------------------------------
+
+export type BucketVisibility = 'private' | 'friends' | 'public';
+
+export type BucketItem = {
+  id: string;
+  year: number;
+  title: string;
+  /** An activity from the catalog, if the item belongs to one. */
+  activity: Activity | null;
+  /** When the person wants it done by (YYYY-MM-DD). Optional. */
+  targetDate: string | null;
+  notes: string | null;
+  done: boolean;
+  doneAt: string | null;
+  createdAt: string;
+};
+
+export type BucketList = { year: number; items: BucketItem[]; visibility: BucketVisibility };
+export type CreateBucketItem = {
+  year: number;
+  title: string;
+  activity?: Activity | null;
+  targetDate?: string | null;
+  notes?: string | null;
+};
+export type UpdateBucketItem = Partial<Omit<CreateBucketItem, 'year'>> & { done?: boolean };
+
+// --- Tags -------------------------------------------------------------------
+
+export type TagInfo = { tag: string; count: number };
+
+/** Hashtags in a caption: "#sunrise #Marina_Beach" gives ["sunrise", "marina_beach"]. */
+export function extractTags(text: string | null | undefined): string[] {
+  const found = new Set<string>();
+  for (const m of (text ?? '').matchAll(/(?:^|[^\w&])#([\p{L}\p{N}_]{2,30})/gu)) found.add(m[1]!.toLowerCase());
+  return [...found];
+}
+
+/** @usernames in a caption, lowercase, without the @. Whether they exist is the server's business. */
+export function extractMentions(text: string | null | undefined): string[] {
+  const found = new Set<string>();
+  for (const m of (text ?? '').matchAll(/(?:^|[^\w@.])@([a-zA-Z][a-zA-Z0-9_.]{2,19})/g)) {
+    const name = m[1]!.toLowerCase().replace(/[._]+$/, '');
+    if (name.length >= 3) found.add(name);
+  }
+  return [...found];
+}
+
+export const normaliseTag = (tag: string): string | null => {
+  const t = tag.trim().replace(/^#+/, '').toLowerCase();
+  return /^[\p{L}\p{N}_]{2,30}$/u.test(t) ? t : null;
+};
 
 // --- Meetups ----------------------------------------------------------------
 
@@ -557,7 +770,7 @@ export type PersonResult = {
   avatarUrl: string | null;
   city: string;
 };
-export type SearchResult = { people: PersonResult[]; activities: string[] };
+export type SearchResult = { people: PersonResult[]; activities: string[]; tags: TagInfo[] };
 
 /** Something that happened to your posts: a Respect or a comment from someone else. */
 export type ActivityItem = {

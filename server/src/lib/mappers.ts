@@ -1,5 +1,12 @@
 import type { ObjectId } from 'mongodb';
-import { catalogEntry, type Goal, type Me, type Quest, type UserQuest } from '../../../shared/api.js';
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  catalogEntry,
+  type Goal,
+  type Me,
+  type Quest,
+  type UserQuest,
+} from '../../../shared/api.js';
 import type { GoalDoc, QuestDoc, UserDoc, UserQuestDoc } from '../db.js';
 
 /** Media is served by the API, so URLs are relative to the API base. */
@@ -11,7 +18,11 @@ export function toGoal(g: GoalDoc | null): Goal | null {
   return g ? { id: g._id.toHexString(), title: g.title, category: g.category } : null;
 }
 
-export function toMe(u: UserDoc, goal: GoalDoc | null): Me {
+export function toMe(
+  u: UserDoc,
+  goal: GoalDoc | null,
+  counts: { followers: number; following: number } = { followers: 0, following: 0 },
+): Me {
   return {
     id: u._id.toHexString(),
     phone: u.phone,
@@ -26,6 +37,10 @@ export function toMe(u: UserDoc, goal: GoalDoc | null): Me {
     interests: u.interests,
     goal: toGoal(goal),
     streak: u.streak,
+    notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(u.notifPrefs ?? {}) },
+    bucketVisibility: u.bucketVisibility ?? 'friends',
+    followerCount: counts.followers,
+    followingCount: counts.following,
   };
 }
 

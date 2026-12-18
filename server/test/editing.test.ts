@@ -102,7 +102,7 @@ describe('editing', () => {
     const mine = list.find((c) => c.author.id === fan.id)!;
     const theirs = list.find((c) => c.author.id === stranger.id)!;
 
-    expect((await call('PATCH', `/comments/${mine.id}`, fan, { body: 'Nice one' })).statusCode).toBe(204);
+    expect((await call('PATCH', `/comments/${mine.id}`, fan, { body: 'Nice one' })).statusCode).toBe(200);
     expect((await call('PATCH', `/comments/${mine.id}`, stranger, { body: 'x' })).statusCode).toBe(404);
     const after = (await call('GET', `/posts/${postId}/comments`, owner)).json();
     expect(after.find((c: { id: string }) => c.id === mine.id)).toMatchObject({ body: 'Nice one' });

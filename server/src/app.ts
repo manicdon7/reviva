@@ -5,11 +5,15 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { ObjectId } from 'mongodb';
-import type { Deps } from './deps.js';
+import type { BuildDeps, Deps } from './deps.js';
+import { createNotifier } from './services/notify.js';
 import { HttpError, unauthorized } from './lib/errors.js';
 import { activityRoutes } from './routes/activities.js';
 import { authRoutes } from './routes/auth.js';
 import { discoverRoutes } from './routes/discover.js';
+import { bucketRoutes } from './routes/bucket.js';
+import { wsRoutes } from './routes/ws.js';
+import { commentRoutes } from './routes/comments.js';
 import { chatRoutes } from './routes/chats.js';
 import { mediaRoutes, MAX_UPLOAD_BYTES } from './routes/media.js';
 import { meRoutes } from './routes/me.js';
@@ -17,6 +21,7 @@ import { meetupRoutes } from './routes/meetups.js';
 import { postRoutes } from './routes/posts.js';
 import { questRoutes } from './routes/quests.js';
 import { safetyRoutes } from './routes/safety.js';
+import { socialRoutes } from './routes/social.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { userRoutes } from './routes/users.js';
 import { webRoutes } from './web.js';
@@ -28,7 +33,14 @@ declare module 'fastify' {
   }
 }
 
-export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'] = true): Promise<FastifyInstance> {
+export async function buildApp(
+  input: BuildDeps,
+  logger: FastifyServerOptions['logger'] = true,
+): Promise<FastifyInstance> {
+  const deps: Deps = {
+    ...input,
+    notify: createNotifier({ db: input.db, push: input.push, hub: input.hub, clock: input.clock }),
+  };
   const app = Fastify({
     logger:
       logger === true
@@ -121,10 +133,14 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
         await mediaRoutes(scope, deps);
         await uploadRoutes(scope, deps);
         await postRoutes(scope, deps);
+        await commentRoutes(scope, deps);
         await userRoutes(scope, deps);
         await chatRoutes(scope, deps);
         await meetupRoutes(scope, deps);
         await safetyRoutes(scope, deps);
+        await socialRoutes(scope, deps);
+        await wsRoutes(scope, deps);
+        await bucketRoutes(scope, deps);
       });
     },
     { prefix: '/v1' },

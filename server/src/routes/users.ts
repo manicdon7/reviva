@@ -6,6 +6,7 @@ import { notFound } from '../lib/errors.js';
 import { avatarUrl, toGoal, toUserQuest } from '../lib/mappers.js';
 import { oid } from '../lib/validate.js';
 import { isBlocked } from '../services/safety.js';
+import { isFriend } from '../services/social.js';
 import { queryFeed } from './posts.js';
 
 export async function userRoutes(app: FastifyInstance, { db }: Deps) {
@@ -13,6 +14,24 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
     const id = oid(req.params.id, 'This profile');
     const user = await db.users.findOne({ _id: id, onboarded: true });
     if (!user || (!id.equals(req.userId) && (await isBlocked(db, req.userId, id)))) throw notFound('This profile');
+
+    const [followerCount, followingCount, followRows, friend] = await Promise.all([
+      db.follows.countDocuments({ followeeId: id }),
+      db.follows.countDocuments({ followerId: id }),
+      db.follows
+        .find({
+          $or: [
+            { followerId: req.userId, followeeId: id },
+            { followerId: id, followeeId: req.userId },
+          ],
+        })
+        .toArray(),
+      id.equals(req.userId) ? Promise.resolve(false) : isFriend(db, req.userId, id),
+    ]);
+    const following = followRows.some((f) => f.followerId.equals(req.userId));
+    const followsYou = followRows.some((f) => f.followeeId.equals(req.userId));
+    const visibility = user.bucketVisibility ?? 'friends';
+    const bucketVisible = id.equals(req.userId) || visibility === 'public' || (visibility === 'friends' && friend);
 
     const [goal, done, posts, questCount, meetupCount, xpTotal] = await Promise.all([
       db.goals.findOne({ userId: id, status: 'active' }),
@@ -50,6 +69,12 @@ export async function userRoutes(app: FastifyInstance, { db }: Deps) {
       interests: user.interests,
       goal: toGoal(goal),
       streak: user.streak,
+      followerCount,
+      followingCount,
+      following,
+      followsYou,
+      isFriend: friend,
+      bucketVisible,
       questCount,
       meetupCount,
       xp: xpTotal[0]?.xp ?? 0,

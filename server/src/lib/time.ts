@@ -24,3 +24,8 @@ export function istWeekStart(now: Date): string {
   const sinceMonday = (d.getUTCDay() + 6) % 7;
   return new Date(d.getTime() - sinceMonday * DAY_MS).toISOString().slice(0, 10);
 }
+
+/** Hour of the day in India (0 to 23). */
+export function istHour(now: Date): number {
+  return istParts(now).getUTCHours();
+}

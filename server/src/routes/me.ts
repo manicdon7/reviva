@@ -35,17 +35,20 @@ const updateBody = z
     city: trimmed(2, 40).optional(),
     bio: trimmed(0, 160).nullable().optional(),
     avatarMediaId: objectIdString.optional(),
+    bucketVisibility: z.enum(['private', 'friends', 'public']).optional(),
   })
   .strict();
 
 export async function meRoutes(app: FastifyInstance, { db, clock, storage }: Deps) {
   async function loadMe(userId: ObjectId): Promise<Me> {
-    const [user, goal] = await Promise.all([
+    const [user, goal, followers, following] = await Promise.all([
       db.users.findOne({ _id: userId }),
       db.goals.findOne({ userId, status: 'active' }),
+      db.follows.countDocuments({ followeeId: userId }),
+      db.follows.countDocuments({ followerId: userId }),
     ]);
     if (!user) throw notFound('Your account');
-    return toMe(user, goal);
+    return toMe(user, goal, { followers, following });
   }
 
   app.get('/me', async (req) => loadMe(req.userId));
@@ -55,6 +58,7 @@ export async function meRoutes(app: FastifyInstance, { db, clock, storage }: Dep
     const set: Record<string, unknown> = {};
     if (body.name !== undefined) set.name = body.name;
     if (body.city !== undefined) set.city = body.city;
+    if (body.bucketVisibility !== undefined) set.bucketVisibility = body.bucketVisibility;
     if (body.username !== undefined) set.username = requireUsername(body.username);
     if (body.bio !== undefined) set.bio = body.bio || null;
     if (body.avatarMediaId) {
@@ -163,13 +167,35 @@ export async function meRoutes(app: FastifyInstance, { db, clock, storage }: Dep
     ];
     if (counters.length) await db.posts.bulkWrite(counters);
 
-    const conversations = await db.conversations.find({ participants: me }, { projection: { _id: 1 } }).toArray();
+    // Direct chats go. Groups carry on without them (and pick a new admin if they were the only one).
+    const all = await db.conversations.find({ participants: me }).toArray();
+    for (const g of all.filter((c) => c.kind === 'group')) {
+      const left = g.participants.filter((p) => !p.equals(me));
+      if (left.length === 0) {
+        await db.messages.deleteMany({ conversationId: g._id });
+        await db.conversations.deleteOne({ _id: g._id });
+        continue;
+      }
+      const admins = (g.adminIds ?? []).filter((a) => !a.equals(me));
+      await db.conversations.updateOne(
+        { _id: g._id },
+        { $set: { participants: left, adminIds: admins.length ? admins : [left[0]!] }, $pull: { mutedBy: me } },
+      );
+      await db.messages.deleteMany({ conversationId: g._id, senderId: me });
+    }
+    const conversations = all.filter((c) => c.kind !== 'group');
+    // Respect this person gave to comments is taken back.
+    const likes = await db.commentLikes.find({ userId: me }).toArray();
+    if (likes.length)
+      await db.comments.bulkWrite(
+        likes.map((l) => ({ updateOne: { filter: { _id: l.commentId }, update: { $inc: { likeCount: -1 } } } })),
+      );
     await Promise.all([
       db.reactions.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
       db.comments.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
       db.saves.deleteMany({ $or: [{ userId: me }, { postId: { $in: postIds } }] }),
       db.messages.deleteMany({ conversationId: { $in: conversations.map((c) => c._id) } }),
-      db.conversations.deleteMany({ participants: me }),
+      db.conversations.deleteMany({ _id: { $in: conversations.map((c) => c._id) } }),
       db.meetups.deleteMany({ hostId: me }),
       db.meetups.updateMany({ attendees: me }, { $pull: { attendees: me } }),
       db.userQuests.deleteMany({ userId: me }),
@@ -177,6 +203,11 @@ export async function meRoutes(app: FastifyInstance, { db, clock, storage }: Dep
       db.goals.deleteMany({ userId: me }),
       db.blocks.deleteMany({ $or: [{ blockerId: me }, { blockedId: me }] }),
       db.sessions.deleteMany({ userId: me }),
+      db.follows.deleteMany({ $or: [{ followerId: me }, { followeeId: me }] }),
+      db.notifications.deleteMany({ $or: [{ userId: me }, { actorId: me }] }),
+      db.bucketItems.deleteMany({ userId: me }),
+      db.challenges.deleteMany({ $or: [{ fromId: me }, { toId: me }] }),
+      db.commentLikes.deleteMany({ userId: me }),
       db.pushTokens.deleteMany({ userId: me }),
       db.otps.deleteMany({ phone: user.phone }),
     ]);
