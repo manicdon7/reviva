@@ -1,7 +1,7 @@
 {
-  "version": "1.7.0",
-  "date": "2026-12-17",
-  "sizeMb": 107,
-  "sha256": "5b258ddc138c79669c247c16e61d63cd0273c8ca47b1bf66643cea880d9862cb",
+  "version": "1.8.0",
+  "date": "2026-12-19",
+  "sizeMb": 104,
+  "sha256": "aa15964af9d342980ce97e626e00346468545bd169986090a3d9383e7ff4b470",
   "apkUrl": "https://github.com/manicdon7/reviva-releases/releases/latest/download/reviva.apk"
 }

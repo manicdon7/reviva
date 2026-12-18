@@ -48,7 +48,7 @@ cd server && npm run dev:memory     # API on :4000 with a throwaway in-memory Mo
 ```bash
 npx tsc --noEmit && npx expo lint && npm run format:check   # app
 npm run check:contrast                                      # theme colours meet WCAG contrast in both themes
-cd server && npm run typecheck && npm test                  # API: 94 tests against an in-memory MongoDB
+cd server && npm run typecheck && npm test                  # API: 97 tests against an in-memory MongoDB
 ```
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
