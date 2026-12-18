@@ -64,11 +64,11 @@ is missing, add it to the design system first (tokens or a shared component), th
 
 ### Brand
 
-- **Logo** (`src/components/Logo.tsx`): a perforated postage stamp with a rising sun, tilted -6°, on a
-  lilac squircle.
+- **Logo** (`src/components/Logo.tsx`): a paper postage stamp with big perforations and a marigold
+  sunrise (three short rays, an ink horizon) on an ink tile. Upright, and the same in light and dark.
   - Use `Wordmark` in headers (Today and Passport show it through `<Header brand />`), `AppIcon` for the
-    icon alone, and `Mark` for the stamp alone.
-  - It is the same in light and dark. Never straighten it, recolour it or add effects to it.
+    icon alone, and `Mark` for the stamp alone. Its colours are `LOGO` in that file.
+  - It is the same in light and dark. Never tilt it, recolour it or add effects to it.
 - **Loading** (`src/components/Loader.tsx`): use `StampLoader` (the animated logo) or `<Loading />`
   for anything that is loading. `BootScreen` is the launch screen after the native splash. Don't use a
   plain `ActivityIndicator`.
@@ -78,7 +78,7 @@ is missing, add it to the design system first (tokens or a shared component), th
 - **Icons and GIF.** If you change the logo, re-run `node scripts/make-icons.mjs` (app icons, splash,
   web assets) and `node scripts/make-loader-gif.mjs` (the README GIF).
   - Both need `npm i --no-save @resvg/resvg-js gifenc`.
-  - The splash background in `app.json` is Lilac Dusk (`#CDBEFF`), the logo's colour.
+  - The splash and Android icon background in `app.json` is the logo's ink (`#141217`).
 
 ### Layout and components
 

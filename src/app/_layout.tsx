@@ -56,7 +56,7 @@ function Navigator() {
   // Accounts made before usernames existed finish setup by choosing one (the onboarding screen handles it).
   const onboarded = !!me?.onboarded && !!me.username;
 
-  // The native splash hands over to BootScreen (same lilac, same stamp, now animated) straight away.
+  // The native splash hands over to BootScreen (same ink, same stamp, now animated) straight away.
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
   }, []);

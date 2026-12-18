@@ -5,16 +5,16 @@ import { fonts } from '@/theme';
 import { stampPath } from './Stamp';
 import { T } from './Text';
 
-// The Reviva mark: a perforated postage stamp with a rising sun, tilted 6° like a stamp stuck on by
-// hand. "Revive" is a new day; the perforated edge says "collectible". Drawn in a 64 × 64 artboard.
-// Never straighten it, recolour the sun or add effects. Lilac dusk is the icon ground.
+// The Reviva mark: a perforated postage stamp with a sunrise on an ink tile. "Revive" is a new day; the
+// perforated edge says "collectible". Big perforations, a solid marigold sun with three short rays and a
+// full-width horizon, so it still reads at 16 px. Drawn in a 64 × 64 artboard. Same drawing as
+// Loader.tsx and scripts/make-icons.mjs. Never tilt it, recolour it or add effects.
 
-const PAPER = '#FBF7F2';
-const PLUM = '#2A2238';
-const SUN = '#FF9F7A';
-const LILAC = '#CDBEFF';
+export const LOGO = { ink: '#141217', paper: '#FBFAF7', sun: '#FFB51F' } as const;
 /** The stamp inside the 64 artboard. */
-const STAMP = stampPath(15, 13, 49, 51, 2.3, 5);
+export const LOGO_STAMP = stampPath(13, 12, 51, 52, 3, 4);
+/** The three rays, rotated about the sun's centre (32, 40). */
+export const LOGO_RAYS = [-50, 0, 50] as const;
 
 /** Hides decorative artwork from screen readers on every platform. */
 function Decorative({ children }: { children: ReactNode }) {
@@ -25,38 +25,44 @@ function Decorative({ children }: { children: ReactNode }) {
   );
 }
 
-/** The stamp, sun and horizon, in the 64 artboard. */
-function StampArt({ paper, sun, ink }: { paper: string; sun: string; ink: string }) {
+/** The stamp, rays, sun and horizon, in the 64 artboard. */
+function StampArt({ outline }: { outline?: boolean }) {
   return (
-    <G rotation={-6} origin="32, 32">
-      <Path d={STAMP} fill={paper} />
-      <Path d="M21 40A11 11 0 0 1 43 40Z" fill={sun} />
-      <Rect x={19} y={42.5} width={26} height={3} rx={1.5} fill={ink} />
-      <Rect x={30.5} y={19} width={3} height={5} rx={1.5} fill={sun} />
-      <Rect x={20.5} y={23.5} width={3} height={5} rx={1.5} fill={sun} rotation={-45} origin="22, 26" />
-      <Rect x={40.5} y={23.5} width={3} height={5} rx={1.5} fill={sun} rotation={45} origin="42, 26" />
+    <G>
+      <Path
+        d={LOGO_STAMP}
+        fill={LOGO.paper}
+        stroke={outline ? LOGO.ink : undefined}
+        strokeWidth={outline ? 2 : undefined}
+        strokeLinejoin="round"
+      />
+      {LOGO_RAYS.map((r) => (
+        <Rect key={r} x={30.2} y={21.5} width={3.6} height={5} rx={1.8} fill={LOGO.sun} rotation={r} origin="32, 40" />
+      ))}
+      <Path d="M21 40A11 11 0 0 1 43 40Z" fill={LOGO.sun} />
+      <Rect x={17} y={40} width={30} height={5} rx={1} fill={LOGO.ink} />
     </G>
   );
 }
 
-/** The mark alone: the stamp on a transparent ground. `height` sets its size. */
+/** The mark alone: the stamp (with an ink edge) on a transparent ground. `height` sets its size. */
 export function Mark({ height = 40 }: { height?: number }) {
   return (
     <Decorative>
-      <Svg width={height} height={height} viewBox="10 8 44 48">
-        <StampArt paper="#FFFFFF" sun={SUN} ink={PLUM} />
+      <Svg width={height} height={height} viewBox="10 9 44 46">
+        <StampArt outline />
       </Svg>
     </Decorative>
   );
 }
 
-/** The app icon: a paper stamp with a sunrise on a lilac squircle, the same in light and dark. */
+/** The app icon: a paper stamp with a marigold sunrise on an ink tile, the same in light and dark. */
 export function AppIcon({ size = 64 }: { size?: number }) {
   return (
     <Decorative>
       <Svg width={size} height={size} viewBox="0 0 64 64">
-        <Rect width={64} height={64} rx={14.3} fill={LILAC} />
-        <StampArt paper={PAPER} sun={SUN} ink={PLUM} />
+        <Rect width={64} height={64} rx={14.3} fill={LOGO.ink} />
+        <StampArt />
       </Svg>
     </Decorative>
   );

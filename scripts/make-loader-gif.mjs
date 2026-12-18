@@ -9,8 +9,8 @@ const { GIFEncoder, quantize, applyPalette } = gifenc;
 
 const PAPER = '#FBF7F2';
 const PLUM = '#2A2238';
-const SUN = '#FF9F7A';
-const LILAC = '#CDBEFF';
+const INK = '#141217';
+const MARIGOLD = '#FFB51F';
 const W = 720;
 const H = 280;
 const FPS = 25;
@@ -43,7 +43,7 @@ function stampPath(x0, y0, x1, y1, r, n) {
   }
   return d + 'Z';
 }
-const STAMP = stampPath(15, 13, 49, 51, 2.3, 5);
+const STAMP = stampPath(13, 12, 51, 52, 3, 4);
 
 /** Piecewise-linear interpolation, like Animated's interpolate. */
 const lerp = (t, ins, outs) => {
@@ -58,26 +58,22 @@ const span = (t, a, b, from = 0, to = 1) => lerp(t, [a / CYCLE, b / CYCLE], [fro
 function frame(t) {
   const scale = lerp(t, [0, 0.08, 0.15, 0.2, 1], [1.35, 0.94, 1.03, 1, 1]);
   const opacity = lerp(t, [0, 0.06, 0.9, 1], [0, 1, 1, 0]);
-  const rise = span(t, 450, 1050, 14, 0);
+  const rise = span(t, 450, 1050, 12, 0);
   const ray = (i) => span(t, 1050 + i * 130, 1200 + i * 130);
-  const rays = [
-    { x: 30.5, y: 19, r: 0, ox: 32, oy: 21.5, o: ray(1) },
-    { x: 20.5, y: 23.5, r: -45, ox: 22, oy: 26, o: ray(0) },
-    { x: 40.5, y: 23.5, r: 45, ox: 42, oy: 26, o: ray(2) },
-  ]
+  const rays = [-50, 0, 50]
     .map(
-      (r) =>
-        `<rect x="${r.x}" y="${r.y}" width="3" height="5" rx="1.5" fill="${SUN}" opacity="${r.o}" transform="rotate(${r.r} ${r.ox} ${r.oy})"/>`,
+      (r, i) =>
+        `<rect x="30.2" y="21.5" width="3.6" height="5" rx="1.8" fill="${MARIGOLD}" opacity="${ray([1, 0, 2][i])}" transform="rotate(${r} 32 40)"/>`,
     )
     .join('');
   const icon = `
-    <rect width="64" height="64" rx="14.3" fill="${LILAC}"/>
-    <g opacity="${opacity}" transform="translate(32 32) scale(${scale}) rotate(-6) translate(-32 -32)">
-      <path d="${STAMP}" fill="${PAPER}"/>
-      <clipPath id="sky"><rect x="0" y="0" width="64" height="42.5"/></clipPath>
-      <g clip-path="url(#sky)"><path d="M21 40A11 11 0 0 1 43 40Z" fill="${SUN}" transform="translate(0 ${rise})"/></g>
+    <rect width="64" height="64" rx="14.3" fill="${INK}"/>
+    <g opacity="${opacity}" transform="translate(32 32) scale(${scale}) translate(-32 -32)">
+      <path d="${STAMP}" fill="#FBFAF7"/>
+      <clipPath id="sky"><rect x="0" y="0" width="64" height="40"/></clipPath>
+      <g clip-path="url(#sky)"><path d="M21 40A11 11 0 0 1 43 40Z" fill="${MARIGOLD}" transform="translate(0 ${rise})"/></g>
       ${rays}
-      <rect x="19" y="42.5" width="26" height="3" rx="1.5" fill="${PLUM}"/>
+      <rect x="17" y="40" width="30" height="5" rx="1" fill="${INK}"/>
     </g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
     <rect width="${W}" height="${H}" fill="${PAPER}"/>
