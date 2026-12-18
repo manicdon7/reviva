@@ -146,8 +146,43 @@ export function ProfileView({
         ) : null}
         <View style={styles.stats}>
           <Stat value={p.questCount} label={p.questCount === 1 ? 'Stamp' : 'Stamps'} />
-          <Stat value={p.meetupCount} label={p.meetupCount === 1 ? 'Meetup' : 'Meetups'} />
+          <Stat
+            value={p.followerCount}
+            label={p.followerCount === 1 ? 'Follower' : 'Followers'}
+            onPress={() => router.push(`/people/${p.id}?tab=followers`)}
+          />
+          <Stat
+            value={p.followingCount}
+            label="Following"
+            onPress={() => router.push(`/people/${p.id}?tab=following`)}
+          />
           <Stat value={xp} label="XP" />
+        </View>
+        <View style={styles.relation}>
+          {p.isFriend ? (
+            <View style={[styles.friend, { backgroundColor: c.brandTint }]}>
+              <Icon name="users" size={14} color="accentText" />
+              <T v="label" color="accentText">
+                Friends
+              </T>
+            </View>
+          ) : p.followsYou && !isMe ? (
+            <T v="caption" color="inkMuted">
+              Follows you
+            </T>
+          ) : null}
+          {p.bucketVisible ? (
+            <Squish
+              onPress={() => router.push(`/bucket/${p.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel="Bucket list"
+              style={[styles.friend, { backgroundColor: c.surfaceSunk }]}
+              scaleTo={0.96}
+            >
+              <Icon name="bucket" size={14} color="ink" />
+              <T v="label">Bucket list</T>
+            </Squish>
+          ) : null}
         </View>
       </View>
 
@@ -237,16 +272,31 @@ export function ProfileView({
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   const shown = useCountUp(value, { duration: 800 });
-  return (
-    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+  const body = (
+    <>
       <T v="name" style={styles.statValue}>
         {String(shown)}
       </T>
       <T v="body-sm" color="inkMuted">
         {label}
       </T>
+    </>
+  );
+  return onPress ? (
+    <Squish
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}`}
+      style={styles.stat}
+      scaleTo={0.94}
+    >
+      {body}
+    </Squish>
+  ) : (
+    <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+      {body}
     </View>
   );
 }
@@ -271,6 +321,15 @@ function TabButton({ label, active, onPress }: { label: string; active: boolean;
 }
 
 const styles = StyleSheet.create({
+  relation: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap', marginTop: space[2] },
+  friend: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: space[3],
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+  },
   playCorner: { position: 'absolute', top: 6, right: 6 },
   wrap: { gap: space[3] },
   pad: { padding: space[4] },

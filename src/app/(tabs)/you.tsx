@@ -1,10 +1,9 @@
 import { useRouter } from 'expo-router';
-import { Share } from 'react-native';
 import { Button } from '@/components/Button';
 import { ProfileView } from '@/components/ProfileView';
 import { Header, IconButton, Screen } from '@/components/Screen';
 import { useAuth } from '@/lib/auth';
-import { profileLink } from '@/lib/links';
+import { shareProfile } from '@/lib/share';
 
 export default function You() {
   const { me } = useAuth();
@@ -28,16 +27,7 @@ export default function You() {
             <Button variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => router.push('/settings')}>
               Edit profile
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              style={{ flex: 1 }}
-              onPress={() =>
-                Share.share({
-                  message: `Follow my quests on Reviva: ${me.name}. ${profileLink(me.id)}`,
-                }).catch(() => {})
-              }
-            >
+            <Button variant="secondary" size="sm" style={{ flex: 1 }} onPress={() => shareProfile(me)}>
               Share profile
             </Button>
           </>
