@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
+/** The certificate the sideloaded APK is signed with (Expo's debug key), for Android App Links. */
+const DEBUG_CERT = 'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C';
+
 const schema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -38,6 +41,9 @@ const schema = z
     // Where the download page sends people (a public APK link). Defaults to public/release.json.
     APK_URL: z.url().optional().or(z.literal('')),
     SUPPORT_EMAIL: z.email().optional().or(z.literal('')),
+    // SHA-256 fingerprints of the certificates that sign the Android app, comma separated, so shared
+    // links open straight in the app (Android App Links). Defaults to the key the sideloaded APK uses.
+    ANDROID_CERT_SHA256: z.string().optional(),
   })
   .transform((env) => {
     const twilio =
@@ -80,6 +86,10 @@ const schema = z
       expoAccessToken: env.EXPO_ACCESS_TOKEN || null,
       apkUrl: env.APK_URL || null,
       supportEmail: env.SUPPORT_EMAIL || null,
+      androidCerts: (env.ANDROID_CERT_SHA256 || DEBUG_CERT)
+        .split(',')
+        .map((s) => s.trim().toUpperCase())
+        .filter(Boolean),
       // Web origins allowed to call the API, comma separated. The mobile app does not need this.
       corsOrigins: (env.CORS_ORIGINS ?? '')
         .split(',')

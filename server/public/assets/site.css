@@ -851,3 +851,44 @@ footer a {
     flex: 1 1 100%;
   }
 }
+
+/* ---- Shared link page (/m/:id, /p/:id, /u/:id) ---- */
+.link-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.link-card {
+  width: 100%;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.link-card .brand {
+  margin-bottom: 18px;
+}
+.link-card h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+.link-kind {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.link-detail {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 17px;
+}
+.link-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}

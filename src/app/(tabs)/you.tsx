@@ -4,6 +4,7 @@ import { Button } from '@/components/Button';
 import { ProfileView } from '@/components/ProfileView';
 import { Header, IconButton, Screen } from '@/components/Screen';
 import { useAuth } from '@/lib/auth';
+import { profileLink } from '@/lib/links';
 
 export default function You() {
   const { me } = useAuth();
@@ -33,7 +34,7 @@ export default function You() {
               style={{ flex: 1 }}
               onPress={() =>
                 Share.share({
-                  message: `Follow my quests on Reviva: ${me.name}. Go do the thing.`,
+                  message: `Follow my quests on Reviva: ${me.name}. ${profileLink(me.id)}`,
                 }).catch(() => {})
               }
             >

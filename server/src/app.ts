@@ -90,7 +90,12 @@ export async function buildApp(deps: Deps, logger: FastifyServerOptions['logger'
     return { ok: true };
   });
 
-  webRoutes(app, { apkUrl: deps.config.apkUrl, supportEmail: deps.config.supportEmail });
+  webRoutes(app, {
+    apkUrl: deps.config.apkUrl,
+    supportEmail: deps.config.supportEmail,
+    androidCerts: deps.config.androidCerts,
+    db: deps.db,
+  });
 
   await app.register(
     async (v1) => {

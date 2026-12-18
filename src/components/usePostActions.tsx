@@ -11,6 +11,7 @@ import { errorText } from '@/lib/format';
 import { ActionSheet, type SheetAction } from './ActionSheet';
 import { EditPostSheet } from './EditPostSheet';
 import type { PostActions } from './PostCard';
+import { postLink } from '@/lib/links';
 import { SafetySheet, type SafetyTarget } from './SafetySheet';
 
 /**
@@ -71,7 +72,7 @@ export function usePostActions({
   const share = useCallback((p: FeedPost) => {
     const quest = p.questTitle ?? activityLabel(p.activity);
     Share.share({
-      message: `${p.author.name} just did "${quest}" on Reviva. Set a goal. Finish it. Meet the people doing the same.`,
+      message: `${p.author.name} just did "${quest}" on Reviva. ${postLink(p.id)}`,
     }).catch(() => {});
   }, []);
 

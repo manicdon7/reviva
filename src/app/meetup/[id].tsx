@@ -17,6 +17,7 @@ import { errorText, meetupFull } from '@/lib/format';
 import { cancelMeetupReminder, scheduleMeetupReminder } from '@/lib/notifications';
 import type { MeetupDetail as Meetup } from '@shared/api';
 import { radius, space, useTheme } from '@/theme';
+import { meetupLink } from '@/lib/links';
 
 export default function MeetupScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -65,8 +66,14 @@ export default function MeetupScreen() {
   // Safety: send the plan to someone you trust.
   const shareWithContact = () =>
     Share.share({
-      message: `I'm going to a Reviva meetup: ${m.title}, ${meetupFull(m.startsAt)}, at ${m.placeName}. Host: ${m.host.name || 'Reviva member'}.`,
-    });
+      message: `I'm going to a Reviva meetup: ${m.title}, ${meetupFull(m.startsAt)}, at ${m.placeName}. Host: ${m.host.name || 'Reviva member'}. ${meetupLink(m.id)}`,
+    }).catch(() => {});
+
+  // Invite people: the link opens this meetup in the app (or a page to get the app).
+  const invite = () =>
+    Share.share({
+      message: `Join me at "${m.title}" on Reviva, ${meetupFull(m.startsAt)}. ${meetupLink(m.id)}`,
+    }).catch(() => {});
 
   const cancel = async () => {
     const yes = await confirm({
@@ -127,15 +134,18 @@ export default function MeetupScreen() {
           title=""
           back
           right={
-            !host ? (
-              <IconButton
-                icon="flag"
-                label="Report or block"
-                onPress={() =>
-                  setSafety({ type: 'meetup', id: m.id, userId: m.host.id, userName: m.host.name || 'the host' })
-                }
-              />
-            ) : null
+            <View style={styles.headerActions}>
+              {m.cancelled ? null : <IconButton icon="share" label="Invite people" onPress={invite} />}
+              {!host ? (
+                <IconButton
+                  icon="flag"
+                  label="Report or block"
+                  onPress={() =>
+                    setSafety({ type: 'meetup', id: m.id, userId: m.host.id, userName: m.host.name || 'the host' })
+                  }
+                />
+              ) : null}
+            </View>
           }
         />
       }
@@ -218,6 +228,7 @@ function Row({ icon, text }: { icon: 'calendar' | 'map-pin' | 'users'; text: str
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   footer: { gap: space[2] },
   titleBlock: { gap: space[2] },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: space[4], gap: space[3] },

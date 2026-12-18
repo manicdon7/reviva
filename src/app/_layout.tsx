@@ -6,7 +6,7 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
 import { useFonts } from 'expo-font';
-import { Stack, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
+import { Stack, usePathname, useRouter, type ErrorBoundaryProps, type Href } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -21,6 +21,7 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 import { CelebrationProvider } from '@/lib/celebrate';
 import { onNotificationTap, setUpNotifications } from '@/lib/notifications';
 import { isConfigured } from '@/lib/config';
+import { setSignedInForLinks, takePendingLink } from '@/lib/links';
 import { warmUp } from '@/lib/http';
 import { UnreadProvider } from '@/lib/unread';
 import { space, ThemeProvider, useTheme } from '@/theme';
@@ -71,6 +72,16 @@ function Navigator() {
     setUpNotifications().catch(() => {});
     return onNotificationTap((url) => router.push(url as Href));
   }, [signedIn, onboarded, router]);
+
+  // A shared link tapped while signed out (or while the app was starting) opens once the person is in.
+  const pathname = usePathname();
+  const inside = ready && signedIn && onboarded;
+  setSignedInForLinks(inside);
+  useEffect(() => {
+    if (!inside) return;
+    const link = takePendingLink();
+    if (link && link !== pathname) router.push(link as Href);
+  }, [inside, pathname, router]);
 
   if (!isConfigured) return <NotConfigured />;
   if (!ready) return <BootScreen />;
