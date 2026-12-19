@@ -2,7 +2,7 @@
   "expo": {
     "name": "Reviva",
     "slug": "reviva",
-    "version": "1.9.0",
+    "version": "1.9.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +16,7 @@
         "NSMicrophoneUsageDescription": "Reviva uses the microphone for calls and video proof.",
         "UIBackgroundModes": ["audio", "remote-notification"]
       },
-      "buildNumber": "10"
+      "buildNumber": "11"
     },
     "android": {
       "adaptiveIcon": {
@@ -27,7 +27,7 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.reviva.mobile",
-      "versionCode": 10,
+      "versionCode": 11,
       "permissions": [
         "android.permission.BLUETOOTH_CONNECT",
         "android.permission.CAMERA",

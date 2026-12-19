@@ -1,8 +1,8 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "date": "2026-12-19",
   "sizeMb": 153,
-  "sha256": "a725e8bad4e06804faedbdca2f1bb756792288de324e6e5e49722a4675ab9dc4",
+  "sha256": "1b1d918818deeac4d6d758ccf040da1d58ba3db79db94c6d8cadaa3933209010",
   "apkUrl": "https://github.com/manicdon7/reviva-releases/releases/latest/download/reviva.apk",
   "ios": {
     "status": "soon",
